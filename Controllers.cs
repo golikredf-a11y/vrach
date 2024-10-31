@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.IdentityModel.Tokens.Jwt;
 using BCrypt.Net;
+using StackExchange.Redis;
 
 
 namespace MyApi.MapControllers 
@@ -28,7 +29,7 @@ public class PatientsController : ControllerBase
 
 
     [HttpPost]
-    public async Task <IActionResult> CreatePatient(Patient patient)
+    public async Task <IActionResult> CreatePatient(PatientModel patient)
     {
         
         if (patient.Birthday == null 
@@ -37,7 +38,7 @@ public class PatientsController : ControllerBase
             return BadRequest(new { status = "error", message = "Invalid arguments" }); 
         }
         
-             patient.Id = Guid.NewGuid();
+            patient.Id = Guid.NewGuid();
             await _context.Patients.AddAsync(patient);
         
     
@@ -53,7 +54,7 @@ public class PatientsController : ControllerBase
     }
 
     [HttpGet]
-    public ActionResult<List<Patient>> GetPatients()
+    public ActionResult<List<PatientModel>> GetPatients()
     {
         return _context.Patients.ToList();
     }
@@ -66,9 +67,11 @@ public class DoctorController : ControllerBase
 {
     private readonly ApplicationContext _context;
     private readonly IConfiguration _configuration; // Для хранения секретного ключа
+    private readonly IConnectionMultiplexer _redis;
 
-    public DoctorController(ApplicationContext context, IConfiguration configuration)
+    public DoctorController(ApplicationContext context, IConfiguration configuration, IConnectionMultiplexer redis)
     {
+        _redis = redis;
         _context = context;
         _configuration = configuration;
     }
@@ -84,11 +87,12 @@ public class DoctorController : ControllerBase
              
             doctor.Id = Guid.NewGuid();
             doctor.Name = doctorR.Name;
-             string salt = BCrypt.Net.BCrypt.GenerateSalt();
+            string salt = BCrypt.Net.BCrypt.GenerateSalt();
             doctor.PasswordH = BCrypt.Net.BCrypt.HashPassword(doctorR.Password, salt);;
             doctor.Birthday = doctorR.Birthday;
             doctor.Gender = doctorR.Gender;
             doctor.Phone = doctorR.Phone;
+            doctor.Email = doctorR.Email;
             doctor.Speciality = Guid.NewGuid();
 
 
@@ -100,7 +104,14 @@ public class DoctorController : ControllerBase
             await _context.SaveChangesAsync();
 
             var tokenHandler = new JwtSecurityTokenHandler();
-            var key = Encoding.ASCII.GetBytes(_configuration["Jwt:Key"]); 
+
+            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
+            if (string.IsNullOrEmpty(jwtKey))
+            {
+                return StatusCode(500, new { status = "error", message = "JWT key not found" }); 
+            }
+
+            var key = Encoding.ASCII.GetBytes(jwtKey);
 
             var tokenDescriptor = new SecurityTokenDescriptor
             {
@@ -126,45 +137,79 @@ public class DoctorController : ControllerBase
 
         }
     
-    [HttpPost ("login")]
 
-        public async Task <IActionResult> LoginDoctor ([FromBody] LoginCredentialsModel query)
+  [HttpPost("login")]
+    public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
+    {
+        if (string.IsNullOrEmpty(doctorLogin.Email) || string.IsNullOrEmpty(doctorLogin.Password))
         {
-            if (string.IsNullOrWhiteSpace(query.Email) || string.IsNullOrWhiteSpace(query.Password))
-            {
-                return BadRequest(new { status = "error", message = "Email and password are required." });
-            }
-
-            foreach (DoctorModel doctor in  _context.Doctors)    
-            {
-                if (doctor.Email == query.Email && doctor.PasswordH == query.Password) 
-                {
-                    return Ok(doctor.Id.ToString()); 
-                }
-            } 
-
-            return Unauthorized(new { status = "error", message = "Invalid email not corrected." });
-
+            return BadRequest(new { status = "error", message = "Invalid arguments" });
         }
 
-[HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromHeader] Guid token)
-    {
-        foreach (DoctorModel doctor in  _context.Doctors)    
+        var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Email == doctorLogin.Email);
+
+        if (doctor == null || !BCrypt.Net.BCrypt.Verify(doctorLogin.Password, doctor.PasswordH))
         {
-            //if (doctor.Token == token) 
-                {
-                    if (doctor != null)
-                    {
-                        await _context.SaveChangesAsync();
-                        return Ok(new { status = "success", message = "Logged out successfully" });
-                    }
-                }
-            }         
+            return Unauthorized(new { status = "error", message = "Invalid email or password" });
+        }
+
+        var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
+        if (string.IsNullOrEmpty(jwtKey))
+        {
+            return StatusCode(500, new { status = "error", message = "JWT key not found" });
+        }
+
+         bool isValidPassword = BCrypt.Net.BCrypt.Verify(doctorLogin.Password, doctor.PasswordH);
+
+        if (!isValidPassword)
+        {
+            return Unauthorized(new { status = "error", message = "Invalid email or password" });
+        }
         
-  
-        return Unauthorized(new { status = "error", message = "Invalid token" });
+        var key = Encoding.ASCII.GetBytes(jwtKey);
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var accessTokenDescriptor = new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity(new Claim[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()),
+            }),
+            Expires = DateTime.UtcNow.AddMinutes(30), 
+            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
+        };
+
+        var accessToken = tokenHandler.CreateToken(accessTokenDescriptor);
+        var accessTokenString = tokenHandler.WriteToken(accessToken);
+
+
+        var refreshToken = Guid.NewGuid().ToString();
+        var db = _redis.GetDatabase();
+        await db.StringSetAsync(refreshToken, doctor.Id.ToString(), TimeSpan.FromDays(365)); 
+
+
+        return Ok(new
+        {
+            status = "success",
+            message = "Doctor logged in successfully",
+            accessToken = accessTokenString,
+            refreshToken = refreshToken
+        });
     }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> LogoutDoctor([FromHeader(Name = "Authorization")] string refreshToken)
+    {
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            return BadRequest(new { status = "error", message = "Refresh token is missing" });
+        }
+
+        var db = _redis.GetDatabase();
+        await db.KeyDeleteAsync(refreshToken);
+
+        return Ok(new { status = "success", message = "Doctor logged out successfully" });
+    }
+
     [HttpGet("profile")]
     public async Task<IActionResult> GetProfile([FromHeader(Name = "Authorization")] string token)
     {

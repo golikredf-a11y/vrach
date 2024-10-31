@@ -3,9 +3,13 @@ using Microsoft.OpenApi.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using StackExchange.Redis;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+
+
 
 builder.Services.AddDbContext<ApplicationContext>(options =>
     options.UseNpgsql("Host=localhost;Database=Sending;Username=postgres;Port=5433;Password=yEzF8MdP"));
@@ -25,6 +29,13 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "My API v1"));
 }
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(c =>
+{
+    var configuration = c.GetRequiredService<IConfiguration>();
+    var connectionString = configuration.GetConnectionString("Redis");
+    return ConnectionMultiplexer.Connect(connectionString);
+});
 
 
 app.UseAuthentication();
