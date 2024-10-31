@@ -96,7 +96,6 @@ public class DoctorController : ControllerBase
             doctor.Speciality = Guid.NewGuid();
 
 
-
             await _context.Doctors.AddAsync(doctor);
 
             try
@@ -126,6 +125,10 @@ public class DoctorController : ControllerBase
             var token = tokenHandler.CreateToken(tokenDescriptor);
             var tokenString = tokenHandler.WriteToken(token);
 
+            var refreshToken = Guid.NewGuid().ToString();
+            var db = _redis.GetDatabase();
+            await db.StringSetAsync(refreshToken, doctor.Id.ToString(), TimeSpan.FromDays(365)); 
+            
             return Ok(new { status = "success", message = "Doctor registered successfully", token = tokenString });
 
         }
@@ -159,7 +162,7 @@ public class DoctorController : ControllerBase
             return StatusCode(500, new { status = "error", message = "JWT key not found" });
         }
 
-         bool isValidPassword = BCrypt.Net.BCrypt.Verify(doctorLogin.Password, doctor.PasswordH);
+        bool isValidPassword = BCrypt.Net.BCrypt.Verify(doctorLogin.Password, doctor.PasswordH);
 
         if (!isValidPassword)
         {

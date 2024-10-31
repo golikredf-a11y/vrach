@@ -1,4 +1,4 @@
-public class PatientPagedListModel 
-{
-    public Pati
-}
+// public class PatientPagedListModel 
+// {
+//     public Pati
+// }

@@ -30,12 +30,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "My API v1"));
 }
 
-builder.Services.AddSingleton<IConnectionMultiplexer>(c =>
-{
-    var configuration = c.GetRequiredService<IConfiguration>();
-    var connectionString = configuration.GetConnectionString("Redis");
-    return ConnectionMultiplexer.Connect(connectionString);
-});
+
 
 
 app.UseAuthentication();
