@@ -2,9 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
-
 using System;
-using System.ComponentModel.DataAnnotations;
 
 public class LoginCredentialsModel 
 {
@@ -12,6 +10,8 @@ public class LoginCredentialsModel
     public string Password { get; set; }
         
     [Required]
+    [EmailAddress]
+
     public string Email { get; set; }
 }
      

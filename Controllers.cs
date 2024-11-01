@@ -11,16 +11,7 @@ using System.IdentityModel.Tokens.Jwt;
 using BCrypt.Net;
 using StackExchange.Redis;
 
-public class PatientFilterParameters
-{
-    public string Name { get; set; }
-    public List<string> Conclusions { get; set; } = new List<string>();
-    public string Sorting { get; set; }
-    public bool ScheduledVisits { get; set; } = false;
-    public bool OnlyMine { get; set; } = false;
-    public int Page { get; set; } = 1;
-    public int Size { get; set; } = 5;
-}
+
 
 namespace MyApi.MapControllers 
 {
@@ -60,6 +51,7 @@ public class PatientsController : ControllerBase
 
         try 
         {
+        
             await _context.Patients.AddAsync(patient);
             await _context.SaveChangesAsync(); 
             return Ok(patient.Id.ToString()); 
@@ -73,9 +65,59 @@ public class PatientsController : ControllerBase
     [HttpGet]
     public ActionResult<List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
     {
-      var patients = _patientService.GetPatients();
+        
+        var patients = _patientService.GetPatients(filterParameters.Name);
         return Ok(patients);
     }
+
+    [HttpPost("{id}/inspections")]
+
+    public async Task <IActionResult> AddInsp(Guid id, [FromBody] InspectionCreateModel inspection) 
+    {
+        var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id);
+
+        InspectionModel inspectionModel = new InspectionModel();
+        
+        if (patient != null) 
+        {
+            inspectionModel.Date = inspection.Date;
+            inspectionModel.Anamnesis = inspection.Anamnesis;
+            inspectionModel.Complaints = inspection.Complaints;
+            inspectionModel.Treatment = inspection.Treatment;
+            inspectionModel.Conclusion = inspection.Conclusion;
+            inspectionModel.NextVisitTime = inspection.NextVisitTime;
+            inspectionModel.DeathDate = inspection.DeathDate;
+            inspectionModel.PreviousInspectionId = inspection.PreviousInspectionId;
+            inspectionModel.Consultations = inspection.Consultations;
+            inspectionModel.Diagnoses = inspection.Diagnoses;
+            inspectionModel.Id = Guid.NewGuid();
+            inspectionModel.CreateTime = DateTime.Now;
+            inspectionModel.Patient = patient;
+            inspectionModel.BaseInspectionId = Guid.NewGuid();
+
+        }
+        try 
+        {
+        
+            await _context.Inspections.AddAsync(inspectionModel);
+            await _context.SaveChangesAsync(); 
+            return Ok(inspectionModel.Id); 
+        }
+        catch (Exception ex) 
+        {
+            return StatusCode(500, new { status = "error", message = ex.Message }); 
+        }
+
+
+
+
+
+
+
+
+
+    }
+
 }
 
 
@@ -84,7 +126,7 @@ public class PatientsController : ControllerBase
 public class DoctorController : ControllerBase
 {
     private readonly ApplicationContext _context;
-    private readonly IConfiguration _configuration; // Для хранения секретного ключа
+    private readonly IConfiguration _configuration; 
     private readonly IConnectionMultiplexer _redis;
 
     public DoctorController(ApplicationContext context, IConfiguration configuration, IConnectionMultiplexer redis)
@@ -123,6 +165,7 @@ public class DoctorController : ControllerBase
             var tokenHandler = new JwtSecurityTokenHandler();
 
             var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
+            
             if (string.IsNullOrEmpty(jwtKey))
             {
                 return StatusCode(500, new { status = "error", message = "JWT key not found" }); 
@@ -136,6 +179,7 @@ public class DoctorController : ControllerBase
                 {
                     new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()), 
                 }),
+
                 Expires = DateTime.UtcNow.AddDays(365), 
                 SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
             };
@@ -147,13 +191,13 @@ public class DoctorController : ControllerBase
             var db = _redis.GetDatabase();
             await db.StringSetAsync(refreshToken, doctor.Id.ToString(), TimeSpan.FromDays(365)); 
             
-            return Ok(new { status = "success", message = "Doctor registered successfully", token = tokenString });
-
+            return Ok(new TokenResponseModel { Token = tokenString, RefreshToken = refreshToken }); // Return both tokens
         }
 
         catch (Exception e)
         {
-            return StatusCode(500, new { status = "error", message = e.Message });
+            Console.Error.WriteLine($"Error registering doctor: {e}");
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "An unexpected error occurred." });
         }
 
         }
@@ -175,6 +219,7 @@ public class DoctorController : ControllerBase
         }
 
         var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
+
         if (string.IsNullOrEmpty(jwtKey))
         {
             return StatusCode(500, new { status = "error", message = "JWT key not found" });

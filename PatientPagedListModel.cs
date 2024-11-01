@@ -35,11 +35,13 @@ public class PatientService
         _context = context;
     }
 
-    public PatientPagedListModel GetPatients()
+    public PatientPagedListModel GetPatients(string Name)
     {
         var model = new PatientPagedListModel
         {
-            Patients = _context.Patients.ToList() 
+            Patients = _context.Patients
+            .Where(p => p.Name.Equals(Name, StringComparison.OrdinalIgnoreCase)) 
+            .ToList()
         };
         model.pageInfoModel.Size = model.Patients.Count();
 

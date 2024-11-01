@@ -1,13 +1,21 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
+using System;
 public class DoctorEditModel {
 
-    public string Name { get; set; }
+    [Required]
+    [StringLength(1000, MinimumLength = 1)]
 
+    public string Name { get; set; }
+    [Required]
+    [StringLength(int.MaxValue, MinimumLength = 1)]
     public string Email { get; set; }
 
     public DateTime Birthday { get; set; }
+
+    [Required]
 
     public string Gender { get; set; }
 
