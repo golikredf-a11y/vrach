@@ -10,6 +10,7 @@ using System.Text;
 using System.IdentityModel.Tokens.Jwt;
 using BCrypt.Net;
 using StackExchange.Redis;
+using Microsoft.AspNetCore.Authorization; 
 
 
 
@@ -18,6 +19,7 @@ namespace MyApi.MapControllers
 
 [Route("api/[controller]")]
 [ApiController]
+[Produces("application/json")]
 
 public class PatientsController : ControllerBase
 {
@@ -32,36 +34,71 @@ public class PatientsController : ControllerBase
     }
 
 
-    [HttpPost]
-    public async Task <IActionResult> CreatePatient(PatientCreateModel patientC)
+/// <summary>
+/// Create a new Patient
+/// </summary>
+/// <response code="200">Patient was registered</response>
+/// <response code="400">Invalid arguments</response>
+/// <response code="401">Unauthorized</response>
+/// <response code="500">InternalServerError</response>
+
+[HttpPost]
+[ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status500InternalServerError)]
+public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
+{
+    // Проверка авторизации (например, если требуется аутентификация)
+    if (!User .Identity.IsAuthenticated)
     {
-        
-        if (patientC.Birthday == null  || patientC.Name == null  ) 
-        {
-            return BadRequest(new { status = "error", message = "Invalid arguments" }); 
-        }
-
-        PatientModel patient = new PatientModel();
-        
-        patient.Id = Guid.NewGuid();
-        patient.Birthday = patientC.Birthday;
-        patient.Gender = patientC.Gender;
-        patient.Name = patientC.Gender;
-        
-
-        try 
-        {
-        
-            await _context.Patients.AddAsync(patient);
-            await _context.SaveChangesAsync(); 
-            return Ok(patient.Id.ToString()); 
-        }
-        catch (Exception ex) 
-        {
-            return StatusCode(500, new { status = "error", message = ex.Message }); 
-        }
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
 
+    // Проверка входных данных
+    if (patientC == null)
+    {
+        return BadRequest(new { status = "error", message = "Patient data cannot be null" });
+    }
+
+    if (string.IsNullOrWhiteSpace(patientC.Name) || patientC.Birthday == null)
+    {
+        return BadRequest(new { status = "error", message = "Invalid arguments: Name and Birthday are required" });
+    }
+
+    // Создание нового пациента
+    PatientModel patient = new PatientModel
+    {
+        Id = Guid.NewGuid(),
+        Birthday = patientC.Birthday,
+        Gender = patientC.Gender,
+        Name = patientC.Name // Исправлено: здесь должно быть patientC.Name, а не patientC.Gender
+    };
+
+    try
+    {
+        // Добавление пациента в контекст
+        await _context.Patients.AddAsync(patient);
+        await _context.SaveChangesAsync();
+        return Ok(patient.Id);
+    }
+    catch (DbUpdateException dbEx)
+    {
+        // Обработка ошибок базы данных
+        return StatusCode(500, new { status = "error", message = "Database error: " + dbEx.Message });
+    }
+    catch (Exception ex)
+    {
+        // Обработка других ошибок
+        return StatusCode(500, new { status = "error", message = "An unexpected error occurred: " + ex.Message });
+    }
+}
+
+
+
+/// <summary>
+/// Get patients list
+/// </summary>
     [HttpGet]
     public ActionResult<List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
     {
@@ -70,6 +107,9 @@ public class PatientsController : ControllerBase
         return Ok(patients);
     }
 
+/// <summary>
+/// Create inspection for specifed patient
+/// </summary>
     [HttpPost("{id}/inspections")]
 
     public async Task <IActionResult> AddInsp(Guid id, [FromBody] InspectionCreateModel inspection) 
@@ -123,6 +163,8 @@ public class PatientsController : ControllerBase
 
 [Route("api/[controller]")]
 [ApiController]
+[Produces("application/json")]
+
 public class DoctorController : ControllerBase
 {
     private readonly ApplicationContext _context;
@@ -135,7 +177,9 @@ public class DoctorController : ControllerBase
         _context = context;
         _configuration = configuration;
     }
-
+    /// <summary>
+    /// Register new user
+    /// </summary>
     [HttpPost("register")]
         public async Task <IActionResult> CreateDoctor( [FromBody] DoctorRegisterModel doctorR) 
         {
@@ -202,7 +246,9 @@ public class DoctorController : ControllerBase
 
         }
     
-
+    /// <summary>
+    /// Log in to the sysytem
+    /// </summary> 
   [HttpPost("login")]
     public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
     {
@@ -261,7 +307,9 @@ public class DoctorController : ControllerBase
             refreshToken = refreshToken
         });
     }
-
+    /// <summary>
+    /// Log out sysytem user
+    /// </summary>
     [HttpPost("logout")]
     public async Task<IActionResult> LogoutDoctor([FromHeader(Name = "Authorization")] string refreshToken)
     {
@@ -276,7 +324,10 @@ public class DoctorController : ControllerBase
         return Ok(new { status = "success", message = "Doctor logged out successfully" });
     }
 
-    [HttpGet("profile")]
+        /// <summary>
+        /// Get User profile
+        /// </summary>
+        [HttpGet("profile")]
     public async Task<IActionResult> GetProfile([FromHeader(Name = "Authorization")] string accessToken)
     {
          try
@@ -340,7 +391,9 @@ public class DoctorController : ControllerBase
         
     
 
-
+    /// <summary>
+    /// Edit user Profile
+    /// </summary>
     [HttpPut("profile")]
     public async Task<IActionResult> UpdateProfile([FromBody] DoctorEditModel updatedProfile)
         {

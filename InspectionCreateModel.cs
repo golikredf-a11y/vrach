@@ -3,8 +3,7 @@ using Microsoft.Identity.Client;
 
 public class InspectionCreateModel 
 {
-       [Required]
-
+    [Required]
     public DateTime Date {get; set; }
    
    [Required]
