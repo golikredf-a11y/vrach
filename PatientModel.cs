@@ -17,12 +17,19 @@ public class ApplicationContext : DbContext
 public class PatientModel
 {
     public Guid Id {get; set; }
+
     public DateTime CreateTime  { get; set; }
+
+   [Required]
+   [StringLength(1000, MinimumLength = 1)]
     public string Name { get; set; }
-    public string Birthday { get; set; }
+
+    [Required]
+    public DateTime Birthday { get; set; }
 
     [Required]
     [RegularExpression("^(male|female)$", ErrorMessage = "Gender must be either 'male' or 'female'.")]
     public string Gender { get; set; }
+
 }
 

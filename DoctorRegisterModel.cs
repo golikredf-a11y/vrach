@@ -24,4 +24,8 @@ public class DoctorRegisterModel
     [Phone]
     public string Phone { get; set; }
 
+    [Required]
+    public Guid Speciality{ get; set; }
+
+
 }

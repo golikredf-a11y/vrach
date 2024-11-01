@@ -11,6 +11,16 @@ using System.IdentityModel.Tokens.Jwt;
 using BCrypt.Net;
 using StackExchange.Redis;
 
+public class PatientFilterParameters
+{
+    public string Name { get; set; }
+    public List<string> Conclusions { get; set; } = new List<string>();
+    public string Sorting { get; set; }
+    public bool ScheduledVisits { get; set; } = false;
+    public bool OnlyMine { get; set; } = false;
+    public int Page { get; set; } = 1;
+    public int Size { get; set; } = 5;
+}
 
 namespace MyApi.MapControllers 
 {
@@ -22,28 +32,35 @@ public class PatientsController : ControllerBase
 {
     private readonly ApplicationContext _context;
 
-    public PatientsController(ApplicationContext context)
+    private readonly PatientService _patientService;
+    public PatientsController(ApplicationContext context, PatientService patientService)
     {
+     _patientService = patientService;
+
         _context = context;
     }
 
 
     [HttpPost]
-    public async Task <IActionResult> CreatePatient(PatientModel patient)
+    public async Task <IActionResult> CreatePatient(PatientCreateModel patientC)
     {
         
-        if (patient.Birthday == null 
-        || patient.Name == null ) 
+        if (patientC.Birthday == null  || patientC.Name == null  ) 
         {
             return BadRequest(new { status = "error", message = "Invalid arguments" }); 
         }
+
+        PatientModel patient = new PatientModel();
         
-            patient.Id = Guid.NewGuid();
-            await _context.Patients.AddAsync(patient);
+        patient.Id = Guid.NewGuid();
+        patient.Birthday = patientC.Birthday;
+        patient.Gender = patientC.Gender;
+        patient.Name = patientC.Gender;
         
-    
+
         try 
         {
+            await _context.Patients.AddAsync(patient);
             await _context.SaveChangesAsync(); 
             return Ok(patient.Id.ToString()); 
         }
@@ -54,9 +71,10 @@ public class PatientsController : ControllerBase
     }
 
     [HttpGet]
-    public ActionResult<List<PatientModel>> GetPatients()
+    public ActionResult<List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
     {
-        return _context.Patients.ToList();
+      var patients = _patientService.GetPatients();
+        return Ok(patients);
     }
 }
 
@@ -214,28 +232,68 @@ public class DoctorController : ControllerBase
     }
 
     [HttpGet("profile")]
-    public async Task<IActionResult> GetProfile([FromHeader(Name = "Authorization")] string token)
+    public async Task<IActionResult> GetProfile([FromHeader(Name = "Authorization")] string accessToken)
     {
-        foreach (DoctorModel doctor in  _context.Doctors)    
+         try
         {
-            if (doctor != null )
+            var tokenHandler = new JwtSecurityTokenHandler();
+            var tokenValidationParameters = new TokenValidationParameters
             {
-                var profile = new
-                {
-                id = doctor.Id,
-                createTime = DateTime.UtcNow,
-                name = doctor.Name,
-                birthday = doctor.Birthday,
-                gender = doctor.Gender.ToString(),
-                email = doctor.Email,
-                phone = doctor.Phone
-                };
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(_configuration["JWT_KEY"])),
+                ValidateIssuer = false, 
+                ValidateAudience = false, 
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero 
+            };
 
-                return Ok(profile);
-            } 
+            SecurityToken validatedToken;
+            var principal = tokenHandler.ValidateToken(accessToken, tokenValidationParameters, out validatedToken);
+
+            var doctorIdString = principal.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(doctorIdString))
+            {
+                return Unauthorized(new { status = "error", message = "Invalid token" });
+            }
+
+            Guid doctorId;
+            if (!Guid.TryParse(doctorIdString, out doctorId))
+            {
+                return BadRequest(new { status = "error", message = "Invalid doctor ID in token" });
+            }
+
+             var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Id == doctorId);
+            if (doctor == null)
+            {
+                return NotFound(new { status = "error", message = "Doctor not found" });
+            }
+
+            return Ok(new
+            {
+                status = "success",
+                doctor.Name,
+                doctor.Email,
+                doctor.Phone,
+                doctor.Birthday,
+                doctor.Gender 
+            });
+
         }
-        return Unauthorized(new { status = "error", message = "Invalid token" });
+        catch (SecurityTokenExpiredException)
+        {
+            return Unauthorized(new { status = "error", message = "Access token expired" });
+        }
+        catch (SecurityTokenException)
+        {
+            return Unauthorized(new { status = "error", message = "Invalid access token" });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { status = "error", message = "Internal server error" });
+        }
     }
+        
+    
 
 
     [HttpPut("profile")]
