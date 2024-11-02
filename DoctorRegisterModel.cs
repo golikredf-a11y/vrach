@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using Microsoft.AspNetCore.Authorization; 
+
 public class DoctorRegisterModel 
 {
 

@@ -11,7 +11,6 @@ public class LoginCredentialsModel
         
     [Required]
     [EmailAddress]
-
     public string Email { get; set; }
 }
      

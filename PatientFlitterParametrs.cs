@@ -10,10 +10,10 @@ public class PatientFilterParameters
     public string Name { get; set; }
     
 
-    public List<string> Conclusions { get; set; } = new List<string>();
+    public Conclusion Conclusions { get; set; }
         
         
-    public string Sorting { get; set; }
+    public Sorting Sorting { get; set; }
     public bool ScheduledVisits { get; set; } = false;
     public bool OnlyMine { get; set; } = false;
     public int Page { get; set; } = 1;
