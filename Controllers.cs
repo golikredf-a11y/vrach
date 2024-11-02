@@ -293,7 +293,8 @@ public class DoctorController : ControllerBase
     [Authorize]
     public IActionResult LogoutDoctor()
     {
-         var token = HttpContext.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    
+    var token = HttpContext.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
     if (string.IsNullOrEmpty(token))
     {
         return BadRequest(new { message = "Token is required" });
@@ -312,99 +313,62 @@ public class DoctorController : ControllerBase
         /// Get User profile
         /// </summary>
       [HttpGet("profile")]
-    public async Task<IActionResult> GetProfile([FromHeader(Name = "Authorization")] string accessToken)
+    public async Task<IActionResult> GetProfile()
     {
-         try
-        {
-            var tokenHandler = new JwtSecurityTokenHandler();
-            var tokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(_configuration["JWT_KEY"])),
-                ValidateIssuer = false, 
-                ValidateAudience = false, 
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero 
-            };
 
-            SecurityToken validatedToken;
-            var principal = tokenHandler.ValidateToken(accessToken, tokenValidationParameters, out validatedToken);
-
-            var doctorIdString = principal.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(doctorIdString))
-            {
-                return Unauthorized(new { status = "error", message = "Invalid token" });
-            }
-
-            Guid doctorId;
-            if (!Guid.TryParse(doctorIdString, out doctorId))
-            {
-                return BadRequest(new { status = "error", message = "Invalid doctor ID in token" });
-            }
-
-            var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Id == doctorId);
-            if (doctor == null)
-            {
-                return NotFound(new { status = "error", message = "Doctor not found" });
-            }
-
-            return Ok(new
-            {
-                status = "success",
-                doctor.Name,
-                doctor.Email,
-                doctor.Phone,
-                doctor.Birthday,
-                doctor.Gender 
-            });
-
-        }
-        catch (SecurityTokenExpiredException)
-        {
-            return Unauthorized(new { status = "error", message = "Access token expired" });
-        }
-        catch (SecurityTokenException)
-        {
-            return Unauthorized(new { status = "error", message = "Invalid access token" });
-        }
-        catch (Exception ex)
-        {
-            return StatusCode(500, new { status = "error", message = "Internal server error" });
-        }
-    }
-        
+    var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
     
+    if (doctorIdClaim == null)
+    {
+        return BadRequest(new { message = "Invalid token" });
+    }
 
+    var doctorId = Guid.Parse(doctorIdClaim.Value);
+
+    var doctor = await _context.Doctors.FindAsync(doctorId);
+
+    if (doctor == null)
+    {
+        return NotFound(new { message = "Doctor not found" });
+    }
+
+    DoctorModel doctorProfile = doctor;
+
+    return Ok(new
+    {
+        profile = doctorProfile,
+    });
+}
+    
     /// <summary>
     /// Edit user Profile
     /// </summary>
     [HttpPut("profile")]
     public async Task<IActionResult> UpdateProfile([FromBody] DoctorEditModel updatedProfile)
         {
+            var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier); 
             if (string.IsNullOrEmpty(userId))
             {
                 return Unauthorized();
             }
 
-            var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Id == Guid.Parse(userId)); 
-            if (doctor == null)
-            {
-                return NotFound();
-            }
+           var doctorId = Guid.Parse(doctorIdClaim.Value);
 
-            doctor.Name = updatedProfile.Name;
-            doctor.Email = updatedProfile.Email; 
-            doctor.Birthday = updatedProfile.Birthday;
-            doctor.Gender = updatedProfile.Gender;
-            doctor.Phone = updatedProfile.Phone;
+         var doctor = await _context.Doctors.FindAsync(doctorId);
 
+        if (doctor == null)
+        {
+            return NotFound(new { message = "Doctor not found" });
+        }
 
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
-
+        doctor.Name = updatedProfile.Name;
+        doctor.Gender = updatedProfile.Gender;
+        doctor.Email = updatedProfile.Email;
+        doctor.Phone = updatedProfile.Phone;
+        doctor.Birthday = updatedProfile.Birthday;
+    
             try
             {
                 await _context.SaveChangesAsync();
