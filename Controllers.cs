@@ -29,7 +29,7 @@ public class PatientsController : ControllerBase
     private readonly PatientService _patientService;
     public PatientsController(ApplicationContext context, PatientService patientService)
     {
-     _patientService = patientService;
+        _patientService = patientService;
 
         _context = context;
     }
@@ -98,21 +98,134 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 /// <summary>
 /// Get patients list
 /// </summary>
+/// <response code="200">Patients paged list retrieved</response>
+/// <response code="400">Invalid arguments for filtration/pagination/sorting</response>
+/// <response code="401">Unauthorized</response>
+/// <response code="500">InternalServerError</response>
+[ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpGet]
-    public ActionResult<List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
+         [Authorize] 
+
+    public  ActionResult <List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
     {
+        if (!User.Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
+        var patients = new PatientPagedListModel();
         
-        var patients = _patientService.GetPatients(filterParameters.Name);
+        if (!string.IsNullOrEmpty(filterParameters.Name))   
+        {
+         patients = _patientService.GetPatientsWithName(filterParameters);
+        }
+        
+        var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+            
+        if (doctorIdClaim == null)
+        {
+            return BadRequest(new { message = "Invalid arguments for filtration/pagination/sorting" });
+        }
+
+        var doctorId = Guid.Parse(doctorIdClaim.Value);
+
+        List <PatientModelWithInsp>  PatirntsWithI = new List<PatientModelWithInsp>() ;
+        if (filterParameters.OnlyMine && filterParameters.ScheduledVisits) 
+        {
+            PatirntsWithI = _patientService.GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
+        } 
+        
+        else if (filterParameters.OnlyMine) 
+        {
+            PatirntsWithI = _patientService.GetPatientsWithDoctor(patients.Patients, doctorId, filterParameters.Conclusions);
+        } 
+
+        else if (filterParameters.ScheduledVisits) 
+        {
+            PatirntsWithI = _patientService.GetPatientsWithNewtVisit(patients.Patients, filterParameters.Conclusions);
+        } 
+
+    switch (filterParameters.Sorting)
+    {
+        case Sorting.NameAsc:
+            PatirntsWithI= PatirntsWithI.OrderBy(p => p.Name).ToList();
+            break;
+        case Sorting.NameDesc:
+            PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.Name).ToList();
+            break;
+        case Sorting.CreateAsc:
+            PatirntsWithI = PatirntsWithI.OrderBy(p => p.CreateTime).ToList();
+            break;
+        case Sorting.CreateDesc:
+            PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.CreateTime).ToList();
+            break;
+        case Sorting.InspectionAsc:
+            PatirntsWithI = PatirntsWithI.OrderBy(p => p.Date).ToList();
+            break;
+        case Sorting.InspectionDesc:
+            PatirntsWithI.OrderByDescending(p => p.Date).ToList();
+            break;
+        default:
+            break;
+    }
+
+    if (filterParameters.Size > patients.Patients.Count() || patients.Patients.Count() < filterParameters.Page ) 
+    {
+        return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
+    }
+    
+    PatientPagedListModel patientPagedListModelN = new PatientPagedListModel();
+    patientPagedListModelN.Pagination.CurrU(filterParameters.Page);
+    patientPagedListModelN.Pagination.SizeU(filterParameters.Size);
+
+
+    for (int i =  filterParameters.Size * (filterParameters.Page - 1) ; 
+    (i < PatirntsWithI.Count() && PatirntsWithI.Count() < filterParameters.Size * (filterParameters.Page - 1 ) + filterParameters.Size)
+    || (i < filterParameters.Size * (filterParameters.Page -1) + filterParameters.Size && 
+    PatirntsWithI.Count() > filterParameters.Size * (filterParameters.Page - 1) + filterParameters.Size ) 
+    ; i++) 
+    {
+        patientPagedListModelN.Patients.Add(new PatientModel 
+                            {
+                            Id = PatirntsWithI[i].Id,
+                            Name = PatirntsWithI[i].Name, 
+                            CreateTime = PatirntsWithI[i].CreateTime,
+                            Gender = PatirntsWithI[i].Gender,
+                            Birthday = PatirntsWithI[i].Birthday
+                            });
+        patientPagedListModelN.Pagination.AddCount();
+        patientPagedListModelN.Patients.Add(patients.Patients[i]);
+    }
+    try
+    {
         return Ok(patients);
+    }
+    catch (Exception ex) 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+        }
     }
 
     /// <summary>
     /// Create inspection for specifed patient
     /// </summary>
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpPost("{id}/inspections")]
+         [Authorize] 
+
 
     public async Task <IActionResult> AddInsp(Guid id, [FromBody] InspectionCreateModel inspection) 
     {
+        if (!User.Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
+
         var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id);
 
         InspectionModel inspectionModel = new InspectionModel();
@@ -128,12 +241,38 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
             inspectionModel.DeathDate = inspection.DeathDate;
             inspectionModel.PreviousInspectionId = inspection.PreviousInspectionId;
             inspectionModel.Consultations = inspection.Consultations;
-            inspectionModel.Diagnoses = inspection.Diagnoses;
+            inspectionModel.Diagnosis.Id = Guid.NewGuid();
+            inspectionModel.Diagnosis.Description = inspection.Diagnosis.Description;
+            inspectionModel.Diagnosis.Code =  inspection.Diagnosis.icdDiagnosisId.ToString();
+            inspectionModel.Diagnosis.Type =  inspection.Diagnosis.Type; 
+            inspectionModel.Diagnosis.CreateTime = DateTime.Now;
+
             inspectionModel.Id = Guid.NewGuid();
             inspectionModel.CreateTime = DateTime.Now;
             inspectionModel.Patient = patient;
             inspectionModel.BaseInspectionId = Guid.NewGuid();
 
+            var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+            
+            if (doctorIdClaim == null)
+            {
+                return BadRequest(new { message = "Invalid token" });
+            }
+
+            var doctorId = Guid.Parse(doctorIdClaim.Value);
+
+            var doctor = await _context.Doctors.FindAsync(doctorId);
+
+            if (doctor != null) 
+            {
+                inspectionModel.Doctor = doctor;
+            }
+            else return BadRequest(new { message = "Invalid Doctor" });
+
+        }
+        else 
+        {
+            return BadRequest(new { message = "Invalid Patient" });
         }
         try 
         {
@@ -144,11 +283,43 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         }
         catch (Exception ex) 
         {
-            return StatusCode(500, new { status = "error", message = ex.Message }); 
+            return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
         }
 
 
     }
+
+[ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    [HttpGet("{id}")]
+         [Authorize] 
+
+    public  ActionResult < PatientModel > GetPatient(Guid Id) 
+    {
+        if (!User.Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
+        var patient =  _context.Patients.FirstOrDefaultAsync(d => d.Id == Id);
+        
+        if (patient == null) 
+        {
+            return BadRequest(new { message = "Invalid Id" });
+        }
+
+        try 
+        {
+            return Ok(patient);
+        }
+            catch 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+        }
+
+    }
+
 
 }
 
@@ -173,8 +344,12 @@ public class DoctorController : ControllerBase
     /// <summary>
     /// Register new user
     /// </summary>
+    [ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpPost("register")]
-     [Authorize] 
+        [AllowAnonymous]
     public async Task<IActionResult> CreateDoctor([FromBody] DoctorRegisterModel doctorR) 
     {
         DoctorModel doctor = new DoctorModel();
@@ -204,7 +379,7 @@ public class DoctorController : ControllerBase
 
             if (string.IsNullOrEmpty(jwtKey))
             {
-                return StatusCode(500, new { status = "error", message = "JWT key not found" }); 
+                return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
             }
 
             var key = Encoding.ASCII.GetBytes(jwtKey);
@@ -224,19 +399,25 @@ public class DoctorController : ControllerBase
             var token = tokenHandler.CreateToken(tokenDescriptor);
             var tokenString = tokenHandler.WriteToken(token);
 
-            return Ok(new { Token = tokenString }); // Return only the JWT token
+            return Ok(new { Token = tokenString }); 
         }
         catch (Exception e)
         {
             Console.Error.WriteLine($"Error registering doctor: {e}");
-            return StatusCode(500, new { status = "error", message = "An unexpected error occurred." });
+            return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
         }
     }
     
     /// <summary>
     /// Log in to the sysytem
     /// </summary> 
+    [ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status500InternalServerError)]
   [HttpPost("login")]
+      [AllowAnonymous]
+
     public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
     {
         if (string.IsNullOrEmpty(doctorLogin.Email) || string.IsNullOrEmpty(doctorLogin.Password))
@@ -276,7 +457,8 @@ public class DoctorController : ControllerBase
 
         var accessToken = tokenHandler.CreateToken(accessTokenDescriptor);
         var accessTokenString = tokenHandler.WriteToken(accessToken);
-
+    try 
+    {
         return Ok(new
         {
             status = "success",
@@ -284,17 +466,31 @@ public class DoctorController : ControllerBase
             accessToken = accessTokenString,
         });
     }
+    catch(Exception e)
+     {
+        Console.Error.WriteLine($"Error registering doctor: {e}");
+
+        return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
+    }
+    }
     /// <summary>
     /// Log out sysytem user
     /// </summary>
     /// 
-    
+    [ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpPost("logout")]
     [Authorize]
     public IActionResult LogoutDoctor()
     {
-    
+    if (!User.Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
     var token = HttpContext.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    
     if (string.IsNullOrEmpty(token))
     {
         return BadRequest(new { message = "Token is required" });
@@ -312,10 +508,19 @@ public class DoctorController : ControllerBase
         /// <summary>
         /// Get User profile
         /// </summary>
+        [ProducesResponseType(StatusCodes.Status200OK)]
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status500InternalServerError)]
       [HttpGet("profile")]
+           [Authorize] 
+
     public async Task<IActionResult> GetProfile()
     {
-
+        if (!User.Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
     var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
     
     if (doctorIdClaim == null)
@@ -334,27 +539,45 @@ public class DoctorController : ControllerBase
 
     DoctorModel doctorProfile = doctor;
 
-    return Ok(new
-    {
-        profile = doctorProfile,
-    });
+    try {
+        return Ok(new
+        {
+            profile = doctorProfile,
+        });
+    }
+    catch(Exception e)
+     {
+        Console.Error.WriteLine($"Error registering doctor: {e}");
+
+        return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
+
+    }
 }
     
     /// <summary>
     /// Edit user Profile
     /// </summary>
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpPut("profile")]
+
     public async Task<IActionResult> UpdateProfile([FromBody] DoctorEditModel updatedProfile)
         {
-            var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+        if (!User.Identity.IsAuthenticated)
+        {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+        }
+        var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+    
+        if (doctorIdClaim == null)
+        {
+            return BadRequest(new { message = "Invalid token" });
+        }
 
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier); 
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Unauthorized();
-            }
+        var doctorId = Guid.Parse(doctorIdClaim.Value);
 
-           var doctorId = Guid.Parse(doctorIdClaim.Value);
 
          var doctor = await _context.Doctors.FindAsync(doctorId);
 
@@ -376,11 +599,12 @@ public class DoctorController : ControllerBase
             }
             catch (DbUpdateException ex)
             {
-                return StatusCode(500, new { status = "error", message = "Database error: " + ex.Message });
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { status = "error", message = "Internal Server Error: " + ex.Message });
+                
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
             }
         }
 }

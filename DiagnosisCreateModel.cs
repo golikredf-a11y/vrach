@@ -10,5 +10,5 @@ public class DiagnosisCreateModel
 
     public string Description {get; set;}
 
-    public string Type { get; set;}
+    public DiagnosisType Type { get; set;}
 }

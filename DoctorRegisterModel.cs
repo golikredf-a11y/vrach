@@ -20,8 +20,7 @@ public class DoctorRegisterModel
     public DateTime Birthday { get; set; }
 
     [Required]
-    [RegularExpression("^(male|female)$", ErrorMessage = "Gender must be either 'male' or 'female'.")]
-    public string Gender { get; set; }
+    public Gender Gender { get; set; }
 
     [Phone]
     public string Phone { get; set; }

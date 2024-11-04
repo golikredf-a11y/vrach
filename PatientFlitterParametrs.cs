@@ -9,10 +9,8 @@ public class PatientFilterParameters
     
     public string Name { get; set; }
     
-
-    public Conclusion Conclusions { get; set; }
-        
-        
+    public List <Conclusion?> Conclusions { get; set; }
+            
     public Sorting Sorting { get; set; }
     public bool ScheduledVisits { get; set; } = false;
     public bool OnlyMine { get; set; } = false;

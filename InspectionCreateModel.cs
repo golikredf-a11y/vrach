@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Identity.Client;
 
+using EmailSendings;
 public class InspectionCreateModel 
 {
     [Required]
@@ -15,7 +16,7 @@ public class InspectionCreateModel
     public string Complaints {get; set;}
 
    [Required]
-    public List <string> Conclusion {get; set;}
+    public Conclusion  Conclusion {get; set;}
 
     [Required]
     [StringLength(5000, MinimumLength = 1)]
@@ -27,7 +28,8 @@ public class InspectionCreateModel
     public Guid PreviousInspectionId {get; set;}
       
     [Required]
-    public List <DiagnosisCreateModel> Diagnoses {get ; set; } = new List<DiagnosisCreateModel>();
+    [ListLength(int.MaxValue)]
+    public DiagnosisCreateModel Diagnosis {get ; set; } 
 
     public List <ConsultationCreateModel> Consultations {get; set;} = new List<ConsultationCreateModel>();
 }

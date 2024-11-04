@@ -6,7 +6,7 @@ public  class InspectionModel
     public Guid Id {get; set;}
     public DateTime Date {get; set; }
    
-     [Required]
+    [Required]
     public DateTime CreateTime {get; set;}
 
     public string Anamnesis {get; set;}
@@ -16,7 +16,7 @@ public  class InspectionModel
  
     public string Complaints {get; set;}
 
-    public List <string> Conclusion {get; set;}
+    public Conclusion Conclusion {get; set;}
 
     public DateTime NextVisitTime {get; set; }
 
@@ -26,7 +26,7 @@ public  class InspectionModel
 
     public Guid PreviousInspectionId {get; set;}
       
-    public List <DiagnosisCreateModel> Diagnoses {get ; set; } = new List<DiagnosisCreateModel>();
+    public DiagnosisModel Diagnosis {get ; set; } 
 
     public PatientModel Patient {get; set;} = new PatientModel();
 
