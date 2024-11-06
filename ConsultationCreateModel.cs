@@ -2,10 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 public class ConsultationCreateModel
 {
- [Required]
-    public Guid SpecialityId {get; set;}
+    public Guid SpecialityId {get; set;} = Guid.NewGuid();
     
 
-[Required]
     public InspectionCommentCreateModel Comment {get; set;}
 }

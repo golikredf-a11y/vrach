@@ -1,0 +1,1 @@
+export JWT_KEY="L1M1DdoH3lsZzxZDPnK2N4XuJlbGweT4FC0bHinckFalac4ZOMjW82/99qIr1li+"

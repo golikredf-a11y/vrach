@@ -149,22 +149,22 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
     switch (filterParameters.Sorting)
     {
-        case Sorting.NameAsc:
+        case PatientSorting.NameAsc:
             PatirntsWithI= PatirntsWithI.OrderBy(p => p.Name).ToList();
             break;
-        case Sorting.NameDesc:
+        case PatientSorting.NameDesc:
             PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.Name).ToList();
             break;
-        case Sorting.CreateAsc:
+        case PatientSorting.CreateAsc:
             PatirntsWithI = PatirntsWithI.OrderBy(p => p.CreateTime).ToList();
             break;
-        case Sorting.CreateDesc:
+        case PatientSorting.CreateDesc:
             PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.CreateTime).ToList();
             break;
-        case Sorting.InspectionAsc:
+        case PatientSorting.InspectionAsc:
             PatirntsWithI = PatirntsWithI.OrderBy(p => p.Date).ToList();
             break;
-        case Sorting.InspectionDesc:
+        case PatientSorting.InspectionDesc:
             PatirntsWithI.OrderByDescending(p => p.Date).ToList();
             break;
         default:
@@ -240,12 +240,27 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
             inspectionModel.NextVisitTime = inspection.NextVisitTime;
             inspectionModel.DeathDate = inspection.DeathDate;
             inspectionModel.PreviousInspectionId = inspection.PreviousInspectionId;
-            inspectionModel.Consultations = inspection.Consultations;
-            inspectionModel.Diagnosis.Id = Guid.NewGuid();
-            inspectionModel.Diagnosis.Description = inspection.Diagnosis.Description;
-            inspectionModel.Diagnosis.Code =  inspection.Diagnosis.icdDiagnosisId.ToString();
-            inspectionModel.Diagnosis.Type =  inspection.Diagnosis.Type; 
-            inspectionModel.Diagnosis.CreateTime = DateTime.Now;
+
+           for (int i = 0 ; i < inspection.Diagnoses.Count(); i++) 
+           {
+
+           // var p = JsonReader.FindRecordById(inspection.Diagnoses[i].icdDiagnosisId);
+            // if (p == null ) 
+            // {
+            //     return BadRequest(new { message = "Invalid Diagnoses" });
+            // }
+
+            DiagnosisModel diagnoses = new DiagnosisModel();
+            
+            // diagnoses.Id = p.Id;
+            // diagnoses.Description = inspection.Diagnoses[i].Description;
+            // diagnoses.Code =  p.MKB_CODE;
+            // diagnoses.Type =  inspection.Diagnoses[i].Type; 
+            // diagnoses.CreateTime = DateTime.Now;
+            // diagnoses.Name = p.MKB_NAME;
+            // inspectionModel.Diagnoses.Add(diagnoses);
+           }
+            
 
             inspectionModel.Id = Guid.NewGuid();
             inspectionModel.CreateTime = DateTime.Now;
@@ -268,6 +283,28 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
                 inspectionModel.Doctor = doctor;
             }
             else return BadRequest(new { message = "Invalid Doctor" });
+
+            for (int i = 0 ; i <inspection.Consultations.Count(); i++) 
+           {
+            InspectionConsultationModel cons = new InspectionConsultationModel();
+            
+                // cons.Id = inspection.Consultations[i].SpecialityId;
+                // cons.InspectionId = inspectionModel.Id;
+                // cons.a =  inspection.Consultations[i].icdDiagnosisId.ToString();
+                // cons.Type =  inspection.Consultations[i].Type; 
+                // cons.CreateTime = DateTime.Now;
+
+                // cons.RootComment.Id = Guid.NewGuid();
+                // cons.RootComment.CreateTime = DateTime.Now;
+                // cons.RootComment.Id = Guid.NewGuid();
+
+
+
+           // inspectionModel.Diagnoses.Add(diagnoses);
+
+           }
+
+           
 
         }
         else 
@@ -320,6 +357,18 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
     }
 
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]   
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    [HttpGet("{id}/inspections")]
+         [Authorize] 
+    public  ActionResult < List<InspectionPagedListModel> > GetInspections([FromQuery] IspFillter ispFillter ) 
+    {
+                    return Ok();
+
+    }
+
 
 }
 
@@ -330,14 +379,13 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 public class DoctorController : ControllerBase
 {
     private readonly ApplicationContext _context;
-    private readonly IConfiguration _configuration; 
 
     private readonly ITokenRevocationService _tokenRevocationService;
 
-    public DoctorController(ApplicationContext context, IConfiguration configuration, ITokenRevocationService tokenRevocationService)
+    public DoctorController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
     {
         _context = context;
-        _configuration = configuration;
+      //  _configuration = configuration;
         _tokenRevocationService = tokenRevocationService;
     }
 
@@ -345,41 +393,51 @@ public class DoctorController : ControllerBase
     /// Register new user
     /// </summary>
     [ProducesResponseType(StatusCodes.Status200OK)]
-[ProducesResponseType(StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)]
-[ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpPost("register")]
         [AllowAnonymous]
     public async Task<IActionResult> CreateDoctor([FromBody] DoctorRegisterModel doctorR) 
     {
         DoctorModel doctor = new DoctorModel();
-        if (doctorR.Name == null || doctorR.Password.Length < 6 || doctorR.Email.Length < 1) 
+        if (!ModelState.IsValid) 
         {
             return BadRequest(new { status = "error", message = "Invalid arguments" });
         }
+
+        
+
              
         doctor.Id = Guid.NewGuid();
         doctor.Name = doctorR.Name;
         string salt = BCrypt.Net.BCrypt.GenerateSalt();
         doctor.PasswordH = BCrypt.Net.BCrypt.HashPassword(doctorR.Password, salt);
-        doctor.Birthday = doctorR.Birthday;
+        doctor.Birthday = doctorR.Birthday.ToUniversalTime();
         doctor.Gender = doctorR.Gender;
         doctor.Phone = doctorR.Phone;
         doctor.Email = doctorR.Email;
-        doctor.Speciality = Guid.NewGuid();
+        doctor.CreateTime = DateTime.UtcNow;
 
-        await _context.Doctors.AddAsync(doctor);
+        bool isEmailUnique = _context.Doctors.Any(d => d.Email == doctor.Email);
+
+        if (isEmailUnique) 
+        {
+            return BadRequest(new { status = "error", message = "Email is already exists" });
+        }
 
         try
         {
-            await _context.SaveChangesAsync();
+            await _context.Doctors.AddAsync(doctor);
+
+            int r = await _context.SaveChangesAsync();
 
             var tokenHandler = new JwtSecurityTokenHandler();
-            var jwtKey = _configuration["JWT_KEY"]; 
+            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY"); 
 
             if (string.IsNullOrEmpty(jwtKey))
             {
-                return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+                throw new InvalidOperationException("JWT_KEY не установлен в переменных окружения.");
             }
 
             var key = Encoding.ASCII.GetBytes(jwtKey);
@@ -416,7 +474,7 @@ public class DoctorController : ControllerBase
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status500InternalServerError)]
   [HttpPost("login")]
-      [AllowAnonymous]
+    [AllowAnonymous]
 
     public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
     {
@@ -433,14 +491,14 @@ public class DoctorController : ControllerBase
             return Unauthorized(new { status = "error", message = "Invalid email or password" });
         }
 
-        var jwtKey = _configuration["JWT_KEY"];;
+            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY"); 
 
         if (string.IsNullOrEmpty(jwtKey))
         {
             return StatusCode(500, new { status = "error", message = "JWT key not found" });
         }
 
-        
+
         var key = Encoding.ASCII.GetBytes(jwtKey);
         var tokenHandler = new JwtSecurityTokenHandler();
         var accessTokenDescriptor = new SecurityTokenDescriptor
@@ -455,15 +513,15 @@ public class DoctorController : ControllerBase
             SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
         };
 
-        var accessToken = tokenHandler.CreateToken(accessTokenDescriptor);
-        var accessTokenString = tokenHandler.WriteToken(accessToken);
+        var Token = tokenHandler.CreateToken(accessTokenDescriptor);
+        var TokenString = tokenHandler.WriteToken(Token);
     try 
     {
         return Ok(new
         {
             status = "success",
             message = "Doctor logged in successfully",
-            accessToken = accessTokenString,
+            Token = TokenString,
         });
     }
     catch(Exception e)
@@ -562,6 +620,7 @@ public class DoctorController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpPut("profile")]
+    [Authorize]
 
     public async Task<IActionResult> UpdateProfile([FromBody] DoctorEditModel updatedProfile)
         {
@@ -607,6 +666,43 @@ public class DoctorController : ControllerBase
                 return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
             }
         }
+}
+
+
+[Route("api/[controller]")]
+[ApiController]
+[Produces("application/json")]
+public class DictionaryController : ControllerBase
+{
+    private readonly ApplicationContext _context;
+
+    private readonly ITokenRevocationService _tokenRevocationService;
+
+    public DictionaryController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
+    {
+        _context = context;
+      //  _configuration = configuration;
+        _tokenRevocationService = tokenRevocationService;
+    }
+
+
+
+
+
+     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    [HttpGet("icd10/roots")]
+    public  ActionResult < Icd10RecordModel > GetRecord() 
+    {
+        if (_context.Records.Count() == 0)
+        {
+            JsonReader jsonReader = new JsonReader(_context);
+            jsonReader.AddRecordsToDatabase();
+        }
+        return Ok();
+    }
 }
 }
 

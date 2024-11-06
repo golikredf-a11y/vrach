@@ -11,7 +11,7 @@ public class PatientFilterParameters
     
     public List <Conclusion?> Conclusions { get; set; }
             
-    public Sorting Sorting { get; set; }
+    public PatientSorting Sorting { get; set; }
     public bool ScheduledVisits { get; set; } = false;
     public bool OnlyMine { get; set; } = false;
     public int Page { get; set; } = 1;

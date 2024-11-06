@@ -6,10 +6,8 @@ public class TokenResponseModel {
     [StringLength(int.MaxValue, MinimumLength = 1)]
     public string Token {get; set;}
 
-    [Required]
-    [StringLength(int.MaxValue, MinimumLength = 1)]
-     public string RefreshToken { get; set; } 
 }
+
 
 public interface ITokenRevocationService
 {
@@ -37,3 +35,4 @@ public class TokenRevocationService : ITokenRevocationService
         return _revokedTokens.Any(rt => rt.Token == token);
     }
 }
+

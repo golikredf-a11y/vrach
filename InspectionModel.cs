@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 public  class InspectionModel 
 {
   [Required]
-    public Guid Id {get; set;}
+    public Guid Id {get; set;} = Guid.NewGuid();
     public DateTime Date {get; set; }
    
     [Required]
@@ -26,11 +26,11 @@ public  class InspectionModel
 
     public Guid PreviousInspectionId {get; set;}
       
-    public DiagnosisModel Diagnosis {get ; set; } 
+    public List < DiagnosisModel> Diagnoses {get ; set; } 
 
     public PatientModel Patient {get; set;} = new PatientModel();
 
     public DoctorModel Doctor {get;set;} = new DoctorModel();
-    public List <ConsultationCreateModel> Consultations {get; set;} = new List<ConsultationCreateModel>();
+    public List <InspectionConsultationModel> Consultations {get; set;} = new List<InspectionConsultationModel>();
 
 }

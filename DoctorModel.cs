@@ -4,17 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System;
 
-public class LoginCredentialsModel 
-{
-    [Required]
-    public string Password { get; set; }
-        
-    [Required]
-    [EmailAddress]
-    public string Email { get; set; }
-}
-     
 
+    
 public class DoctorModel 
 {
     public Guid Id  { get; set; }
@@ -34,6 +25,11 @@ public class DoctorModel
 
     public string Phone { get; set; }
 
-    public Guid Speciality{ get; set; }
+    public DateTime CreateTime {get;set;}
+    public void ToUtc()
+    {
+        Birthday = Birthday.ToUniversalTime();
+        CreateTime = CreateTime.ToUniversalTime();
+    }
 }
 

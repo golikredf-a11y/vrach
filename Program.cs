@@ -10,27 +10,18 @@ using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 
 
-
 var builder = WebApplication.CreateBuilder(args);
 
 
 
 builder.Services.AddDbContext<ApplicationContext>(options =>
-    options.UseNpgsql("Host=localhost;Database=Sending;Username=postgres;Port=5433;Password=yEzF8MdP"));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
- static string GenerateSecretKey(int length = 32)
-{
-    using (var rng = new RNGCryptoServiceProvider())
-    {
-        var secretKey = new byte[length];
-        rng.GetBytes(secretKey);
-        return Convert.ToBase64String(secretKey); 
-    }
-}
+
 
 builder.Services.AddSingleton<ITokenRevocationService, TokenRevocationService>();
 
-string secretKey = GenerateSecretKey();
+string? secretKey = Environment.GetEnvironmentVariable("JWT_KEY");;
 
 var key = Encoding.ASCII.GetBytes(secretKey); 
 builder.Services.AddAuthentication(x =>
@@ -50,6 +41,7 @@ builder.Services.AddAuthentication(x =>
         ValidateAudience = false
     };
 });
+
 
 builder.Services.AddControllers().AddJsonOptions (o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -89,11 +81,24 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AllowRegisterAndLogin", policy =>
     {
-        policy.RequireAuthenticatedUser(); //  Не нужно для Register/Login - оставляю для примера более гибкой системы
+        policy.RequireAuthenticatedUser(); 
     });
 });
+builder.Services.AddTransient<PatientService>(provider => 
+    new PatientService(provider.GetRequiredService<ApplicationContext>()));
 
 var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationContext>();
+    if (!context.TestConnection())
+    {
+        Console.WriteLine("Ошибка подключения к базе данных. Приложение не запустится.");
+        return; 
+    }
+}
+
+
 
 if (builder.Environment.IsDevelopment())
 {
@@ -107,7 +112,8 @@ if (builder.Environment.IsDevelopment())
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "My API v1"));
+    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "My API v1")
+    );
 }
 app.UseMiddleware<TokenRevocationMiddleware>();
 app.UseAuthentication();

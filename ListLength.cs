@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
 
-namespace EmailSendings // Замените на ваше пространство имен
+namespace EmailSendings 
 {
     public class ListLengthAttribute : ValidationAttribute
     {

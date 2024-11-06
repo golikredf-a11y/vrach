@@ -122,7 +122,8 @@ public class PatientService
                             Gender = patient.Gender,
                             Birthday = patient.Birthday
                         });                       }
-                    else {
+                    else 
+                    {
                     foreach (Conclusion? conc in Conclusions ) 
                     {
                         if (inspection.Conclusion == conc)

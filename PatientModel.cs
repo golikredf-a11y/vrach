@@ -2,12 +2,15 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 
 
 public class PatientModel
 {
      [Required]
+     [Key]
+     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public Guid Id {get; set; }
 
     [Required]

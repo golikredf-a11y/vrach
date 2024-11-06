@@ -29,7 +29,7 @@ public class InspectionCreateModel
       
     [Required]
     [ListLength(int.MaxValue)]
-    public DiagnosisCreateModel Diagnosis {get ; set; } 
+    public List <DiagnosisCreateModel> Diagnoses {get ; set; } 
 
     public List <ConsultationCreateModel> Consultations {get; set;} = new List<ConsultationCreateModel>();
 }

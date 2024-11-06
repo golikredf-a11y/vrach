@@ -1,4 +1,4 @@
-public enum Sorting 
+public enum PatientSorting 
 {
 NameAsc, 
 NameDesc, 
