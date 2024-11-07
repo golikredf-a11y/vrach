@@ -58,5 +58,14 @@ public  class InspectionModel
   {
     PreviousInspectionId = id;
   }
+
+  public void Update (InspectionEditModel inspectionEditModel) 
+  {
+      DeathDate = inspectionEditModel.DeathDate.ToUniversalTime();
+      NextVisitTime = inspectionEditModel.NextVisitDate.ToUniversalTime();
+      Treatment = inspectionEditModel.Treatment;
+      Complaints = inspectionEditModel.Complaints;
+      Anamnesis = inspectionEditModel.Anamnesis;
+  }
     
 }

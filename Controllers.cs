@@ -960,7 +960,116 @@ public class DictionaryController : ControllerBase
        
     }
 }
-}
+[Route("api/[controller]")]
+[ApiController]
+[Produces("application/json")]
+public class InspectionsController : ControllerBase
+{
+    private readonly ApplicationContext _context;
 
+    private readonly ITokenRevocationService _tokenRevocationService;
+
+    public InspectionsController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
+    {
+        _context = context;
+      //  _configuration = configuration;
+        _tokenRevocationService = tokenRevocationService;
+    }
+
+
+
+/// <summary>
+    /// Get full iformation about specified inspection
+    /// </summary>
+    /// 
+
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+      [HttpGet("{id}")]
+           [Authorize] 
+    public  ActionResult < InspectionModel > GetInspection(Guid Id) 
+{
+      if (!User.Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
+        var inspectionModel =  _context.Inspections.FirstOrDefaultAsync(d => d.Id == Id);
+        
+        if (inspectionModel == null) 
+        {
+            return BadRequest(new { message = "Invalid Id" });
+        }
+
+        try 
+        {
+            return Ok(inspectionModel);
+        }
+            catch 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+        }
+        }
+
+/// <summary>
+    /// Edit concrete inspection
+    /// </summary>
+    /// 
+
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+      [HttpPut("{id}")]
+           [Authorize] 
+    public async Task < ActionResult < InspectionModel >> PutInspection(Guid Id, [FromBody] InspectionEditModel inspectionEditModel ) 
+{
+      if (!User.Identity.IsAuthenticated)
+        {
+            return Unauthorized(new { status = "error", message = "Unauthorized access" });
+        }
+        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == Id);
+        
+        if (inspectionModel == null) 
+        {
+            return BadRequest(new { message = "Invalid Id" });
+        }
+
+        for (int i = 0 ; i < inspectionEditModel.Diagnoses.Count(); i++) 
+           {
+
+           var Icdrecord = await _context.Records.FirstOrDefaultAsync(d => d.Id == inspectionEditModel.Diagnoses[i].icdDiagnosisId);
+
+           if (Icdrecord == null ) 
+           {
+                return BadRequest(new { message = "Invalid icdDiagnosisId" });
+
+           }
+
+            DiagnosisModel diagnosis = new DiagnosisModel();
+            
+            diagnosis.Add(Icdrecord, inspectionEditModel.Diagnoses[i] );
+
+            inspectionModel.Diagnoses.Add(diagnosis);
+
+           }
+
+           inspectionModel.Update(inspectionEditModel);
+
+
+
+        try 
+        {
+            _context.SaveChanges();
+            return Ok("Sucsess");
+        }
+            catch 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+        }
+        }
+}
+}
 
 
