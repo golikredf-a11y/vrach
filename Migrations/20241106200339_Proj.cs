@@ -1,12 +1,13 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace EmailSendings.Migrations
 {
     /// <inheritdoc />
-    public partial class TheProject1 : Migration
+    public partial class Proj : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -61,13 +62,14 @@ namespace EmailSendings.Migrations
                 name: "Records",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     REC_CODE = table.Column<string>(type: "text", nullable: false),
                     MKB_CODE = table.Column<string>(type: "text", nullable: false),
                     MKB_NAME = table.Column<string>(type: "text", nullable: false),
-                    ID_PARENT = table.Column<string>(type: "text", nullable: false),
+                    ID_PARENT = table.Column<string>(type: "text", nullable: true),
                     Actual = table.Column<int>(type: "integer", nullable: false),
-                    Date = table.Column<string>(type: "text", nullable: false)
+                    Date = table.Column<string>(type: "text", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -75,7 +77,7 @@ namespace EmailSendings.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "SpecialityModel",
+                name: "Spacialities",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -84,7 +86,7 @@ namespace EmailSendings.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SpecialityModel", x => x.Id);
+                    table.PrimaryKey("PK_Spacialities", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -193,9 +195,9 @@ namespace EmailSendings.Migrations
                         principalTable: "Inspections",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_InspectionsConsultations_SpecialityModel_SpecialityId",
+                        name: "FK_InspectionsConsultations_Spacialities_SpecialityId",
                         column: x => x.SpecialityId,
-                        principalTable: "SpecialityModel",
+                        principalTable: "Spacialities",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -258,7 +260,7 @@ namespace EmailSendings.Migrations
                 name: "Inspections");
 
             migrationBuilder.DropTable(
-                name: "SpecialityModel");
+                name: "Spacialities");
 
             migrationBuilder.DropTable(
                 name: "Doctors");

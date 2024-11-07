@@ -5,7 +5,10 @@ using System.IO;
 
 public class Icd10RecordModel 
 {
-    public Guid Id {get;set;}
+
+    [JsonProperty("Id")]
+
+    public int Id {get;set;}
     [JsonProperty("REC_CODE")]
 
     public string REC_CODE {get;set;}
@@ -18,7 +21,7 @@ public class Icd10RecordModel
 
       [JsonProperty("ID_PARENT")]
 
-  public string ID_PARENT {get ; set;}
+  public string? ID_PARENT {get ; set;}
 
     [JsonProperty("ACTUAL")]
 
@@ -26,7 +29,7 @@ public class Icd10RecordModel
 
         [JsonProperty("DATE")]
 
-    public string Date {get;set;}
+    public string? Date {get;set;}
 
 }
 

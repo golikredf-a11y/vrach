@@ -1,19 +1,17 @@
 public class PageInfoModel 
 {
-    public int Size {get; set;}
-    public int Count {get; set; } = 0;   
+    public int Size {get; set;} 
+    public int Count {get; set; }    
 
     public int Current {get; set; }  
-    public void AddCount() 
+    public void Add( int size, int current) 
     {
-        Count++;
-    }  
-    public void SizeU (int size) 
-    {
-        size = size;
-    }
-    public void CurrU (int current) 
-    {
+        Size = size;
         Current = current;
+    }  
+    public void AddCount(int count) {        
+        Count = count;
+
     }
+    
 }

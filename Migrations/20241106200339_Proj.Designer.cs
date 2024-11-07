@@ -11,8 +11,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace EmailSendings.Migrations
 {
     [DbContext(typeof(ApplicationContext))]
-    [Migration("20241106143138_TheProject1")]
-    partial class TheProject1
+    [Migration("20241106200339_Proj")]
+    partial class Proj
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -116,19 +116,19 @@ namespace EmailSendings.Migrations
 
             modelBuilder.Entity("Icd10RecordModel", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<int>("Actual")
                         .HasColumnType("integer");
 
                     b.Property<string>("Date")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("ID_PARENT")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("MKB_CODE")
@@ -305,7 +305,7 @@ namespace EmailSendings.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SpecialityModel");
+                    b.ToTable("Spacialities");
                 });
 
             modelBuilder.Entity("DiagnosisModel", b =>
