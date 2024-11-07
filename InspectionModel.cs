@@ -33,4 +33,22 @@ public  class InspectionModel
     public DoctorModel Doctor {get;set;} = new DoctorModel();
     public List <InspectionConsultationModel> Consultations {get; set;} = new List<InspectionConsultationModel>();
 
+
+    public void Add(DateTime date, string anamnesis, string complaints, string treatment, Conclusion conclusion,
+     DateTime nextVisitTime, DateTime deathDate, Guid previosInspectionId, DoctorModel doctor, PatientModel patient) {
+            CreateTime = DateTime.UtcNow;
+            Id = Guid.NewGuid();
+            Date = date.ToUniversalTime();
+            Anamnesis = anamnesis;
+            Complaints = complaints;
+            Treatment = treatment;
+            Conclusion = conclusion;
+            NextVisitTime = nextVisitTime.ToUniversalTime();
+            DeathDate = deathDate.ToUniversalTime();
+            Patient = patient;
+            Doctor = doctor;
+           // PreviousInspectionId = previousInspectionId;
+    }
+
+    
 }

@@ -26,10 +26,23 @@ public class DoctorModel
     public string Phone { get; set; }
 
     public DateTime CreateTime {get;set;}
-    public void ToUtc()
+    
+    public void Add (string name, DateTime birthday, string email , Gender gender, string phone ) 
     {
-        Birthday = Birthday.ToUniversalTime();
-        CreateTime = CreateTime.ToUniversalTime();
+        Id = Guid.NewGuid();
+        Name = name;
+       
+        Birthday = birthday.ToUniversalTime();
+        Gender = gender;
+        Phone = phone;
+        Email = email;
+        CreateTime = DateTime.UtcNow;
     }
+    public void AddP(string Password) 
+    {
+         string salt = BCrypt.Net.BCrypt.GenerateSalt();
+        PasswordH = BCrypt.Net.BCrypt.HashPassword(Password, salt);
+    }
+
 }
 

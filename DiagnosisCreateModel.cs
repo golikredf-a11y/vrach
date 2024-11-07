@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 public class DiagnosisCreateModel 
 {
 
-    public Guid icdDiagnosisId {get;set;}
+    public int icdDiagnosisId {get;set;}
 
     [StringLength(5000, MinimumLength = 1)]
 

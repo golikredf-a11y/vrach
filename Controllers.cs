@@ -68,13 +68,8 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         return BadRequest(new { status = "error", message = "Invalid arguments: Name and Birthday are required" });
     }
 
-    PatientModel patient = new PatientModel
-    {
-        Id = Guid.NewGuid(),
-        Birthday = patientC.Birthday,
-        Gender = patientC.Gender,
-        Name = patientC.Name 
-    };
+    PatientModel patient = new PatientModel();
+    patient.Add(patientC.Name, patientC.Birthday, patientC.Gender);
 
     try
     {
@@ -108,19 +103,19 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpGet]
-         [Authorize] 
+    [Authorize] 
 
     public  ActionResult <List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
     {
         if (!User.Identity.IsAuthenticated)
-    {
+        {
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
-    }
+        }
         var patients = new PatientPagedListModel();
         
         if (!string.IsNullOrEmpty(filterParameters.Name))   
         {
-         patients = _patientService.GetPatientsWithName(filterParameters);
+            patients = _patientService.GetPatientsWithName(filterParameters);
         }
         
         var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
@@ -216,6 +211,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+
     [HttpPost("{id}/inspections")]
          [Authorize] 
 
@@ -233,41 +229,6 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         
         if (patient != null) 
         {
-            inspectionModel.Date = inspection.Date;
-            inspectionModel.Anamnesis = inspection.Anamnesis;
-            inspectionModel.Complaints = inspection.Complaints;
-            inspectionModel.Treatment = inspection.Treatment;
-            inspectionModel.Conclusion = inspection.Conclusion;
-            inspectionModel.NextVisitTime = inspection.NextVisitTime;
-            inspectionModel.DeathDate = inspection.DeathDate;
-            inspectionModel.PreviousInspectionId = inspection.PreviousInspectionId;
-
-           for (int i = 0 ; i < inspection.Diagnoses.Count(); i++) 
-           {
-
-           // var p = JsonReader.FindRecordById(inspection.Diagnoses[i].icdDiagnosisId);
-            // if (p == null ) 
-            // {
-            //     return BadRequest(new { message = "Invalid Diagnoses" });
-            // }
-
-            DiagnosisModel diagnoses = new DiagnosisModel();
-            
-            // diagnoses.Id = p.Id;
-            // diagnoses.Description = inspection.Diagnoses[i].Description;
-            // diagnoses.Code =  p.MKB_CODE;
-            // diagnoses.Type =  inspection.Diagnoses[i].Type; 
-            // diagnoses.CreateTime = DateTime.Now;
-            // diagnoses.Name = p.MKB_NAME;
-            // inspectionModel.Diagnoses.Add(diagnoses);
-           }
-            
-
-            inspectionModel.Id = Guid.NewGuid();
-            inspectionModel.CreateTime = DateTime.Now;
-            inspectionModel.Patient = patient;
-            inspectionModel.BaseInspectionId = Guid.NewGuid();
-
             var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
             
             if (doctorIdClaim == null)
@@ -279,15 +240,47 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
             var doctor = await _context.Doctors.FindAsync(doctorId);
 
-            if (doctor != null) 
-            {
-                inspectionModel.Doctor = doctor;
-            }
-            else return BadRequest(new { message = "Invalid Doctor" });
+            if (doctor == null) {
 
-            for (int i = 0 ; i <inspection.Consultations.Count(); i++) 
+             return BadRequest(new { message = "Invalid Doctor" });
+
+            }
+
+            inspectionModel.Add(
+            inspection.Date,
+            inspection.Anamnesis,
+            inspection.Complaints,
+            inspection.Treatment,
+            inspection.Conclusion,
+            inspection.NextVisitTime,
+            inspection.DeathDate,
+            inspection.PreviousInspectionId, 
+            doctor, 
+            patient);
+
+
+           for (int i = 0 ; i < inspection.Diagnoses.Count(); i++) 
            {
-            InspectionConsultationModel cons = new InspectionConsultationModel();
+
+           var Icdrecord = await _context.Records.FirstOrDefaultAsync(d => d.Id == inspection.Diagnoses[i].icdDiagnosisId);
+
+           if (Icdrecord == null ) 
+           {
+                return BadRequest(new { message = "Invalid icdDiagnosisId" });
+
+           }
+
+            DiagnosisModel diagnosis = new DiagnosisModel();
+            
+            diagnosis.Add(Icdrecord, inspection.Diagnoses[i] );
+
+            inspectionModel.Diagnoses.Add(diagnosis);
+
+           }
+
+            for (int i = 0 ; i < inspection.Consultations.Count(); i++) 
+           {
+           // InspectionConsultationModel cons = new InspectionConsultationModel();
             
                 // cons.Id = inspection.Consultations[i].SpecialityId;
                 // cons.InspectionId = inspectionModel.Id;
@@ -298,16 +291,10 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
                 // cons.RootComment.Id = Guid.NewGuid();
                 // cons.RootComment.CreateTime = DateTime.Now;
                 // cons.RootComment.Id = Guid.NewGuid();
-
-
-
-           // inspectionModel.Diagnoses.Add(diagnoses);
-
            }
 
-           
-
-        }
+           }
+        
         else 
         {
             return BadRequest(new { message = "Invalid Patient" });
@@ -332,7 +319,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpGet("{id}")]
-         [Authorize] 
+        [Authorize] 
 
     public  ActionResult < PatientModel > GetPatient(Guid Id) 
     {
@@ -413,23 +400,22 @@ public class DoctorController : ControllerBase
             return BadRequest(new { status = "error", message = "Passport Hasn't a char " });
         }
         
-
-             
-        doctor.Id = Guid.NewGuid();
-        doctor.Name = doctorR.Name;
-        string salt = BCrypt.Net.BCrypt.GenerateSalt();
-        doctor.PasswordH = BCrypt.Net.BCrypt.HashPassword(doctorR.Password, salt);
-        doctor.Birthday = doctorR.Birthday.ToUniversalTime();
-        doctor.Gender = doctorR.Gender;
-        doctor.Phone = doctorR.Phone;
-        doctor.Email = doctorR.Email;
-        doctor.CreateTime = DateTime.UtcNow;
+        doctor.Add(doctorR.Name, doctorR.Birthday, doctorR.Email, doctorR.Gender, doctorR.Phone);
+        doctor.AddP(doctorR.Password);
+      
 
         bool isEmailUnique = _context.Doctors.Any(d => d.Email == doctor.Email);
 
         if (isEmailUnique) 
         {
             return BadRequest(new { status = "error", message = "Email is already exists" });
+        }
+
+        bool isSpeciality = _context.Spacialities.Any(d => d.Id == doctorR.Speciality);
+
+        if (!isSpeciality) 
+        {
+        return BadRequest(new { status = "error", message = "Speciality isnt" });
         }
 
         try
@@ -484,10 +470,11 @@ public class DoctorController : ControllerBase
 
     public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
     {
-        if (string.IsNullOrEmpty(doctorLogin.Email) || string.IsNullOrEmpty(doctorLogin.Password))
+        if (!ModelState.IsValid) 
         {
             return BadRequest(new { status = "error", message = "Invalid arguments" });
         }
+
 
         var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Email == doctorLogin.Email);
         
@@ -601,12 +588,11 @@ public class DoctorController : ControllerBase
         return NotFound(new { message = "Doctor not found" });
     }
 
-    DoctorModel doctorProfile = doctor;
 
     try {
         return Ok(new
         {
-            profile = doctorProfile,
+            profile = doctor,
         });
     }
     catch(Exception e)
@@ -651,12 +637,8 @@ public class DoctorController : ControllerBase
             return NotFound(new { message = "Doctor not found" });
         }
 
-        doctor.Name = updatedProfile.Name;
-        doctor.Gender = updatedProfile.Gender;
-        doctor.Email = updatedProfile.Email;
-        doctor.Phone = updatedProfile.Phone;
-        doctor.Birthday = updatedProfile.Birthday;
-    
+        doctor.Add(updatedProfile.Name, updatedProfile.Birthday, updatedProfile.Email, updatedProfile.Gender, updatedProfile.Phone );
+
             try
             {
                 await _context.SaveChangesAsync();

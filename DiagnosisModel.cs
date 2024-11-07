@@ -26,4 +26,14 @@ public class DiagnosisModel
     [Required]
 
     public DateTime CreateTime {get; set;}
+
+    public void Add(Icd10RecordModel rec, DiagnosisCreateModel diagnosisCreateModel) 
+    {
+        Id = Guid.NewGuid();
+        Name = rec.MKB_NAME;
+        Description = diagnosisCreateModel.Description;
+        CreateTime = DateTime.UtcNow;
+        Code = rec.MKB_CODE;
+        Type = diagnosisCreateModel.Type;
+    }
 }

@@ -27,5 +27,14 @@ public class PatientModel
     [Required]
     public Gender Gender { get; set; }
 
+    public void Add(string name, DateTime birthday, Gender gender) 
+    {
+        Id = Guid.NewGuid();
+        CreateTime = DateTime.UtcNow;
+        Birthday = birthday.ToUniversalTime();
+        Gender = gender;
+        Name = name ;
+
+    }
 }
 

@@ -11,6 +11,8 @@ public class DoctorEditModel {
     public string Name { get; set; }
     [Required]
     [StringLength(int.MaxValue, MinimumLength = 1)]
+     [EmailAddress]
+
     public string Email { get; set; }
 
     public DateTime Birthday { get; set; }
