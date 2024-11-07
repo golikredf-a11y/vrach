@@ -13,7 +13,6 @@ using StackExchange.Redis;
 using Microsoft.AspNetCore.Authorization; 
 
 
-
 namespace MyApi.MapControllers 
 {
 
@@ -387,6 +386,56 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
                     return Ok();
 
     }
+
+
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]   
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    [HttpGet("{id}/inspections/search")]
+         [Authorize] 
+    public async Task<ActionResult<List<InspectionShortModel>>> GetShortInspection([FromQuery] ShortInspFilter shortInspFilter) 
+{
+    if (!User .Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
+    var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == shortInspFilter.Id);
+    
+    if (patient == null) 
+    {
+        return BadRequest(new { message = "Invalid Id" });
+    }
+
+    var diagnoses = await _context.Diagnoses
+        .Where(p => p.Name.Contains(shortInspFilter.Request) || p.Code.Contains(shortInspFilter.Request))
+        .ToListAsync(); 
+
+    if (!diagnoses.Any())
+    {
+        return Ok(new List<InspectionShortModel>()); 
+    }
+    var diagnosisIds = diagnoses.Select(d => d.Id).ToList();
+    var inspections = await _context.Inspections
+        .Where(i => i.Diagnoses.Any(d => diagnosisIds.Contains(d.Id)) && i.Patient.Id == patient.Id) 
+        .ToListAsync(); 
+
+    var inspectionShortModels = inspections.Select(i => new InspectionShortModel
+    {
+        Id = i.Id,
+    }).ToList();
+
+    try {
+
+    return Ok(inspectionShortModels); 
+    
+    }
+    catch (Exception e)
+        {
+            Console.Error.WriteLine($"Error registering doctor: {e}");
+            return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
+        }
+}
 
 
 }
