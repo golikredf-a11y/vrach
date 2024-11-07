@@ -407,6 +407,11 @@ public class DoctorController : ControllerBase
             return BadRequest(new { status = "error", message = "Invalid arguments" });
         }
 
+
+        if (doctorR.Password.Any(char.IsDigit)) 
+        {
+            return BadRequest(new { status = "error", message = "Passport Hasn't a char " });
+        }
         
 
              
