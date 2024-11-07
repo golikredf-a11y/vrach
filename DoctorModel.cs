@@ -40,8 +40,18 @@ public class DoctorModel
     }
     public void AddP(string Password) 
     {
-         string salt = BCrypt.Net.BCrypt.GenerateSalt();
+        string salt = BCrypt.Net.BCrypt.GenerateSalt();
         PasswordH = BCrypt.Net.BCrypt.HashPassword(Password, salt);
+    }
+
+    public void Update (DoctorEditModel doctorEditModel) 
+    {
+        Name = doctorEditModel.Name;
+        Gender = doctorEditModel.Gender;
+        Birthday = doctorEditModel.Birthday;
+        Email = doctorEditModel.Email;
+        Phone = doctorEditModel.Phone;
+
     }
 
 }

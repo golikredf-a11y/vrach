@@ -24,7 +24,7 @@ public  class InspectionModel
 
     public Guid BaseInspectionId {get; set;}
 
-    public Guid PreviousInspectionId {get; set;}
+    public Guid? PreviousInspectionId {get; set;}
       
     public List < DiagnosisModel> Diagnoses {get ; set; } 
 
@@ -35,7 +35,7 @@ public  class InspectionModel
 
 
     public void Add(DateTime date, string anamnesis, string complaints, string treatment, Conclusion conclusion,
-     DateTime nextVisitTime, DateTime deathDate, Guid previosInspectionId, DoctorModel doctor, PatientModel patient) {
+     DateTime nextVisitTime, DateTime deathDate, DoctorModel doctor, PatientModel patient) {
             CreateTime = DateTime.UtcNow;
             Id = Guid.NewGuid();
             Date = date.ToUniversalTime();
@@ -47,8 +47,16 @@ public  class InspectionModel
             DeathDate = deathDate.ToUniversalTime();
             Patient = patient;
             Doctor = doctor;
-           // PreviousInspectionId = previousInspectionId;
     }
 
+    public void AddId (Guid id) 
+    {
+      BaseInspectionId = id;
+    }
+
+  public void AddPrevious(Guid? id) 
+  {
+    PreviousInspectionId = id;
+  }
     
 }

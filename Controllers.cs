@@ -240,7 +240,8 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
             var doctor = await _context.Doctors.FindAsync(doctorId);
 
-            if (doctor == null) {
+            if (doctor == null) 
+            {
 
              return BadRequest(new { message = "Invalid Doctor" });
 
@@ -253,11 +254,29 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
             inspection.Treatment,
             inspection.Conclusion,
             inspection.NextVisitTime,
-            inspection.DeathDate,
-            inspection.PreviousInspectionId, 
+            inspection.DeathDate, 
             doctor, 
             patient);
 
+          InspectionModel? inspection1 = new InspectionModel();
+          inspection1.AddPrevious(inspectionModel.BaseInspectionId);
+          
+          bool f = true;
+
+            while (string.IsNullOrEmpty(inspection1.PreviousInspectionId.ToString()))
+            {
+                inspection1 = _context.Inspections.FirstOrDefault(i => i.Id == inspection1.PreviousInspectionId.Value);
+                
+                if (inspection1 == null)
+                {
+                    f = false;
+                    break; 
+                }
+            }
+            if (f == true) 
+            {
+                inspectionModel.AddId(inspection1.BaseInspectionId);
+            }
 
            for (int i = 0 ; i < inspection.Diagnoses.Count(); i++) 
            {
@@ -280,17 +299,24 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
             for (int i = 0 ; i < inspection.Consultations.Count(); i++) 
            {
-           // InspectionConsultationModel cons = new InspectionConsultationModel();
-            
-                // cons.Id = inspection.Consultations[i].SpecialityId;
-                // cons.InspectionId = inspectionModel.Id;
-                // cons.a =  inspection.Consultations[i].icdDiagnosisId.ToString();
-                // cons.Type =  inspection.Consultations[i].Type; 
-                // cons.CreateTime = DateTime.Now;
 
-                // cons.RootComment.Id = Guid.NewGuid();
-                // cons.RootComment.CreateTime = DateTime.Now;
-                // cons.RootComment.Id = Guid.NewGuid();
+            var spec = await _context.Spacialities.FirstOrDefaultAsync(d => d.Id == inspection.Consultations[i].SpecialityId);
+            
+            if (spec == null)
+            {
+                return BadRequest(new { message = "specialities invalid" });
+            }
+
+            InspectionCommentModel inspectionCommentModel = new InspectionCommentModel();
+            inspectionCommentModel.Add(inspection.Consultations[i].Comment, doctor);
+
+
+            InspectionConsultationModel inspectionConsultationModel = new InspectionConsultationModel();
+
+            inspectionConsultationModel.Add(spec, inspectionModel.Id, inspectionCommentModel);
+            inspectionConsultationModel.AddComments();
+
+            inspectionModel.Consultations.Add(inspectionConsultationModel);
            }
 
            }
@@ -630,15 +656,14 @@ public class DoctorController : ControllerBase
         var doctorId = Guid.Parse(doctorIdClaim.Value);
 
 
-         var doctor = await _context.Doctors.FindAsync(doctorId);
+        var doctor = await _context.Doctors.FindAsync(doctorId);
 
         if (doctor == null)
         {
             return NotFound(new { message = "Doctor not found" });
         }
 
-        doctor.Add(updatedProfile.Name, updatedProfile.Birthday, updatedProfile.Email, updatedProfile.Gender, updatedProfile.Phone );
-
+        doctor.Update(updatedProfile);
             try
             {
                 await _context.SaveChangesAsync();

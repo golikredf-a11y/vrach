@@ -17,4 +17,19 @@ public class InspectionCommentModel {
 
     public DateTime ModifyTime {get;set;}
 
+    public void Add (InspectionCommentCreateModel insp, DoctorModel doctor) 
+    {
+        Id = Guid.NewGuid();
+        CreateTime = DateTime.UtcNow;
+        //ParentId = ;
+        Content = insp.Content;
+        Author = doctor;
+        ModifyTime = DateTime.UtcNow;
+
+    }
+    public void AddParent () 
+    {
+
+    }
+
 }

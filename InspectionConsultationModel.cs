@@ -15,5 +15,20 @@ public class InspectionConsultationModel
 
     public InspectionCommentModel RootComment {get;set;}
 
-    public int CommentsNumber {get;set;}
+    public int CommentsNumber {get;set;} = 0;
+
+    public void Add(SpecialityModel speciality, Guid inId, InspectionCommentModel cons) 
+    {
+        Id = Guid.NewGuid();
+        CreateTime = DateTime.UtcNow;
+        InspectionId = inId;
+        Speciality = speciality;
+        RootComment = cons;
+
+    }
+
+    public void AddComments () 
+    {
+        CommentsNumber += 1;
+    }
 }
