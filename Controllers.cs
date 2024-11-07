@@ -111,6 +111,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         {
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
         }
+
         var patients = new PatientPagedListModel();
         
         if (!string.IsNullOrEmpty(filterParameters.Name))   
@@ -122,12 +123,13 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
             
         if (doctorIdClaim == null)
         {
-            return BadRequest(new { message = "Invalid arguments for filtration/pagination/sorting" });
+            return BadRequest(new { message = "Invalid doctor" });
         }
 
         var doctorId = Guid.Parse(doctorIdClaim.Value);
 
         List <PatientModelWithInsp>  PatirntsWithI = new List<PatientModelWithInsp>() ;
+
         if (filterParameters.OnlyMine && filterParameters.ScheduledVisits) 
         {
             PatirntsWithI = _patientService.GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
@@ -161,39 +163,42 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
             PatirntsWithI = PatirntsWithI.OrderBy(p => p.Date).ToList();
             break;
         case PatientSorting.InspectionDesc:
-            PatirntsWithI.OrderByDescending(p => p.Date).ToList();
+            PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.Date).ToList();
             break;
         default:
             break;
     }
 
-    if (filterParameters.Size > patients.Patients.Count() || patients.Patients.Count() < filterParameters.Page ) 
+    if (filterParameters.Size <= 0 || filterParameters.Page <= 0 || filterParameters.Page > 1.0 *(1.0 * (PatirntsWithI.Count() + filterParameters.Size -1 ) / filterParameters.Size) ) 
     {
-        return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
+            return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
     }
+
+
     
     PatientPagedListModel patientPagedListModelN = new PatientPagedListModel();
-    // patientPagedListModelN.Pagination.CurrU(filterParameters.Page);
-    // patientPagedListModelN.Pagination.SizeU(filterParameters.Size);
+    patientPagedListModelN.Pagination.AddCount(PatirntsWithI.Count());
 
+     PatirntsWithI = PatirntsWithI.Skip((filterParameters.Page - 1) * filterParameters.Size)
+        .Take(filterParameters.Size)
+        .ToList();
 
-    for (int i =  filterParameters.Size * (filterParameters.Page - 1) ; 
-    (i < PatirntsWithI.Count() && PatirntsWithI.Count() < filterParameters.Size * (filterParameters.Page - 1 ) + filterParameters.Size)
-    || (i < filterParameters.Size * (filterParameters.Page -1) + filterParameters.Size && 
-    PatirntsWithI.Count() > filterParameters.Size * (filterParameters.Page - 1) + filterParameters.Size ) 
-    ; i++) 
+    foreach (var patient in PatirntsWithI)
     {
         patientPagedListModelN.Patients.Add(new PatientModel 
-                            {
-                            Id = PatirntsWithI[i].Id,
-                            Name = PatirntsWithI[i].Name, 
-                            CreateTime = PatirntsWithI[i].CreateTime,
-                            Gender = PatirntsWithI[i].Gender,
-                            Birthday = PatirntsWithI[i].Birthday
-                            });
-       // patientPagedListModelN.Pagination.AddCount();
-        patientPagedListModelN.Patients.Add(patients.Patients[i]);
+    {
+        Id = patient.Id,
+        Name = patient.Name,
+        CreateTime = patient.CreateTime,
+        Gender = patient.Gender,
+        Birthday = patient.Birthday,
+    });
     }
+    patientPagedListModelN.Pagination.Add(filterParameters.Size , filterParameters.Page);
+    
+    
+   
+   
     try
     {
         return Ok(patients);
@@ -385,6 +390,14 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
 
 }
+
+
+
+
+//                         ДОКТОР
+
+
+
 
 
 [Route("api/[controller]")]
@@ -849,6 +862,7 @@ public class DictionaryController : ControllerBase
         }
         else if (!string.IsNullOrEmpty(specialityFillter.Name))
         {
+            
             string searchTerm = specialityFillter.Name;
             req = _context.Spacialities.Where(r => r.Name.Contains(searchTerm)).ToList();
         }

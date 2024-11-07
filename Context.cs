@@ -19,6 +19,8 @@ public class ApplicationContext : DbContext
 
     public DbSet<SpecialityModel> Spacialities {get;set;}
 
+    public DbSet<DiagnosisModel> diagnoses {get;set;}
+
  public bool TestConnection()
     {
         try
