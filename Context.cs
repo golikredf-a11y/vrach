@@ -13,9 +13,9 @@ public class ApplicationContext : DbContext
 
     public DbSet<Icd10RecordModel> Records {get; set;}
     
-    public DbSet<InspectionConsultationModel> InspectionsConsultations{get;set;}
+    public DbSet<ConsultationModel> Consultations{get;set;}
 
-    public DbSet<InspectionCommentModel> InspectionCommentModels {get;set;}
+    public DbSet<CommentModel> Comments {get;set;}
 
     public DbSet<SpecialityModel> Spacialities {get;set;}
 

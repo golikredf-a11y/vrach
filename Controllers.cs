@@ -1069,6 +1069,97 @@ public class InspectionsController : ControllerBase
             return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
         }
         }
+
+
+        /// <summary>
+    /// Get ,edical inspection chain in root inspection
+    /// 
+
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+      [HttpGet("{id}/chain")]
+           [Authorize] 
+    public  ActionResult < InspectionModel > GetInspectionChain(Guid Id) 
+{
+      if (!User.Identity.IsAuthenticated)
+    {
+        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+    }
+        var inspectionModel =  _context.Inspections.FirstOrDefaultAsync(d => d.Id == Id && d.PreviousInspectionId == null);
+        
+        if (inspectionModel == null) 
+        {
+            return BadRequest(new { message = "Invalid Id" });
+        }
+
+        try 
+        {
+            return Ok(inspectionModel);
+        }
+            catch 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+        }
+    }
+}
+
+[Route("api/[controller]")]
+[ApiController]
+[Produces("application/json")]
+
+public class ConsultationController : ControllerBase
+{
+    private readonly ApplicationContext _context;
+
+
+    private readonly PatientService _patientService;
+    public ConsultationController(ApplicationContext context, PatientService patientService)
+    {
+        _patientService = patientService;
+
+        _context = context;
+    }
+
+/// <summary>
+    /// Get concrete consultation
+    /// </summary>
+    /// 
+
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+      [HttpGet("{id}")]
+           [Authorize] 
+
+        public async Task < ActionResult < CommentModel >> GetCons(Guid Id )  {
+            
+        if (!User.Identity.IsAuthenticated)
+        {
+            return Unauthorized(new { status = "error", message = "Unauthorized access" });
+        }   
+        
+        var Cons =  await _context.Comments.FirstOrDefaultAsync(d => d.Id == Id );
+
+        if (Cons == null) 
+        {
+            return BadRequest (new { message = "Invalid Id or Consultation didnt find" });
+        }
+            
+
+        try 
+        {
+            return Ok(Cons);
+
+        }
+        catch 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+        }
+        }
+
 }
 }
 
