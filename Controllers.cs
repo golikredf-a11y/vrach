@@ -262,6 +262,11 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         Console.WriteLine(inspectionModel.Doctor.Id);
 
     var previousInspection = await _context.Inspections
+    .Include(i => i.Diagnoses) 
+        .Include(i => i.Patient)    
+        .Include(i => i.Doctor)     
+        .Include(i => i.Consultations)
+    
         .FirstOrDefaultAsync(i => i.Id == inspection.PreviousInspectionId);
 
 
@@ -411,6 +416,10 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
     var diagnosisIds = diagnoses.Select(d => d.Id).ToList();
 
     var inspections = await _context.Inspections
+        .Include(i => i.Diagnoses) 
+        .Include(i => i.Patient)    
+        .Include(i => i.Doctor)     
+        .Include(i => i.Consultations)
         .Where(i => i.Patient.Id == patient.Id && i.Diagnoses.Any(d => diagnosisIds.Contains(d.Id)))
         .ToListAsync();
 
@@ -989,7 +998,12 @@ public class InspectionsController : ControllerBase
     public  async Task <ActionResult < InspectionModel > > GetInspection(Guid id) 
 {
     
-        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == id);
+        var inspectionModel = await _context.Inspections
+        .Include(i => i.Diagnoses) 
+        .Include(i => i.Patient)    
+        .Include(i => i.Doctor)     
+        .Include(i => i.Consultations) 
+        .FirstOrDefaultAsync(d => d.Id == id);
         
         if (inspectionModel == null) 
         {
@@ -1024,8 +1038,13 @@ public class InspectionsController : ControllerBase
         return BadRequest(ModelState);
     }
 
-        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == id);
-        
+var inspectionModel = await _context.Inspections
+        .Include(i => i.Diagnoses) 
+        .Include(i => i.Patient)    
+        .Include(i => i.Doctor)     
+        .Include(i => i.Consultations) 
+        .FirstOrDefaultAsync(d => d.Id == id);
+                
         if (inspectionModel == null) 
         {
             return BadRequest(new { message = "Invalid Id" });
@@ -1086,7 +1105,12 @@ public class InspectionsController : ControllerBase
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
 
-        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == id && (d.PreviousInspectionId == null));
+        var inspectionModel =  await _context.Inspections
+        .Include(i => i.Diagnoses) 
+        .Include(i => i.Patient)    
+        .Include(i => i.Doctor)     
+        .Include(i => i.Consultations)
+        .FirstOrDefaultAsync(d => d.Id == id && (d.PreviousInspectionId == null));
         
         if (inspectionModel == null) 
         {
@@ -1103,7 +1127,12 @@ public class InspectionsController : ControllerBase
         {
             var inspection = inspectionQueue.Dequeue();
             
-            var childInspections = _context.Inspections.Where(i => i.PreviousInspectionId == inspection.Id).ToList();
+            var childInspections = _context.Inspections
+            .Include(i => i.Diagnoses) 
+            .Include(i => i.Patient)    
+            .Include(i => i.Doctor)     
+            .Include(i => i.Consultations)
+            .Where(i => i.PreviousInspectionId == inspection.Id).ToList();
 
 
             if (inspectionPreviewModels.Count() > 0 || inspection.PreviousInspectionId == inspectionModel.Id)
@@ -1181,7 +1210,9 @@ public class ConsultationController : ControllerBase
             return Unauthorized(new { status = "error", message = "Unauthorized access" });
         }   
         
-        var Cons =  await _context.Consultations.FirstOrDefaultAsync(d => d.Id == id );
+        var Cons =  await _context.Consultations
+        .Include(i => i.Comments)
+        .FirstOrDefaultAsync(d => d.Id == id );
 
         if (Cons == null) 
         {
@@ -1266,7 +1297,9 @@ public class ConsultationController : ControllerBase
             return Unauthorized(new { status = "error", message = "Unauthorized access" });
         }   
         
-        var Cons =  await _context.Consultations.FirstOrDefaultAsync(d => d.Id == id );
+        var Cons =  await _context.Consultations
+                .Include(i => i.Comments)
+.FirstOrDefaultAsync(d => d.Id == id );
 
 
         if (Cons == null) 
