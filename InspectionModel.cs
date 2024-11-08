@@ -35,7 +35,8 @@ public  class InspectionModel
 
 
     public void Add(DateTime date, string anamnesis, string complaints, string treatment, Conclusion conclusion,
-     DateTime nextVisitTime, DateTime deathDate, DoctorModel doctor, PatientModel patient) {
+     DateTime nextVisitTime, DateTime deathDate, DoctorModel doctor, PatientModel patient) 
+     {
             CreateTime = DateTime.UtcNow;
             Id = Guid.NewGuid();
             Date = date.ToUniversalTime();

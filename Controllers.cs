@@ -967,13 +967,11 @@ public class InspectionsController : ControllerBase
 {
     private readonly ApplicationContext _context;
 
-    private readonly ITokenRevocationService _tokenRevocationService;
 
     public InspectionsController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
     {
         _context = context;
       //  _configuration = configuration;
-        _tokenRevocationService = tokenRevocationService;
     }
 
 
@@ -1081,22 +1079,52 @@ public class InspectionsController : ControllerBase
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
       [HttpGet("{id}/chain")]
            [Authorize] 
-    public  ActionResult < InspectionModel > GetInspectionChain(Guid Id) 
-{
-      if (!User.Identity.IsAuthenticated)
+    public async Task< ActionResult < InspectionModel > > GetInspectionChain(Guid Id) 
+    {
+    if (!User.Identity.IsAuthenticated)
     {
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
-        var inspectionModel =  _context.Inspections.FirstOrDefaultAsync(d => d.Id == Id && d.PreviousInspectionId == null);
+        var inspectionModel =  _context.Inspections.FirstOrDefault(d => d.Id == Id && d.PreviousInspectionId == null);
         
         if (inspectionModel == null) 
         {
             return BadRequest(new { message = "Invalid Id" });
         }
 
+        List <InspectionPreviewModel> inspectionPreviewModels = new List<InspectionPreviewModel>();
+        
+        Queue <InspectionModel> inspectionQueue = new Queue<InspectionModel>();
+        
+        inspectionQueue.Enqueue(inspectionModel);
+
+        while (inspectionQueue.Count > 0)
+        {
+            var inspection = inspectionQueue.Dequeue();
+
+            if (inspectionPreviewModels.Count() > 0)
+            {
+                var mainDiagnosis = inspection.Diagnoses.FirstOrDefault(d => d.Type == DiagnosisType.Main);
+                if (mainDiagnosis != null) {
+                inspectionPreviewModels.Add(new InspectionPreviewModel
+                {
+                    Id = inspection.Id,
+                    PreviousId = inspection.PreviousInspectionId,
+                    Diagnoses = mainDiagnosis
+                });
+                }
+            }
+
+            var childInspections = _context.Inspections.Where(i => i.PreviousInspectionId == inspection.Id).ToList();
+            foreach (var child in childInspections)
+            {
+                inspectionQueue.Enqueue(child);
+            }
+
+        }
         try 
         {
-            return Ok(inspectionModel);
+            return Ok(inspectionPreviewModels);
         }
             catch 
         {
@@ -1104,7 +1132,7 @@ public class InspectionsController : ControllerBase
         }
     }
 
-    
+
 }
 
 [Route("api/[controller]")]
@@ -1116,10 +1144,8 @@ public class ConsultationController : ControllerBase
     private readonly ApplicationContext _context;
 
 
-    private readonly PatientService _patientService;
-    public ConsultationController(ApplicationContext context, PatientService patientService)
+    public ConsultationController(ApplicationContext context)
     {
-        _patientService = patientService;
 
         _context = context;
     }
@@ -1160,6 +1186,7 @@ public class ConsultationController : ControllerBase
         {
             return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
         }
+        
         }
 
 

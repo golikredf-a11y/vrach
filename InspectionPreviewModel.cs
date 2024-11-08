@@ -12,13 +12,13 @@ public class InspectionPreviewModel
     [Required]
     public DateTime CreateTime {get; set;}
 
-    public Guid PreviousId {get; set;}
+    public Guid? PreviousId {get; set;}
 
    [Required]
     public Conclusion Conclusion {get; set;}
       
    [Required]
-    public DiagnosisCreateModel Diagnoses {get ; set; }
+    public DiagnosisModel Diagnoses {get ; set; }
 
     [StringLength(int.MaxValue, MinimumLength = 1)]
     public string Patient {get; set;} 
