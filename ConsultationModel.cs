@@ -11,15 +11,16 @@ public class ConsultationModel
 
     public Guid InspectionId {get;set;}
 
-    public SpecialityModel Speciality {get;set;}
+    public SpecialityModel Speciality {get;set;} 
 
-    public List <CommentModel> Comments {get;set;}
+    public List <CommentModel> Comments {get;set;} = new List<CommentModel>();
 
-    public void Add(ConsultationCreateModel consultationCreateModel) 
+    public void Add(InspectionConsultationModel inspectionConsultationModel) 
     {
-        Id = Guid.NewGuid();
-        CreateTime = DateTime.UtcNow;
-
+        Id = inspectionConsultationModel.Id;
+        CreateTime = inspectionConsultationModel.CreateTime;
+        InspectionId = inspectionConsultationModel.InspectionId;
+        Speciality = inspectionConsultationModel.Speciality;
     }
 
     

@@ -39,6 +39,64 @@ namespace EmailSendings.Migrations
                     b.ToTable("BlackTokens");
                 });
 
+            modelBuilder.Entity("CommentModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ConsultationModelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreateTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ModifyTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultationModelId");
+
+                    b.ToTable("Comments");
+                });
+
+            modelBuilder.Entity("ConsultationModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreateTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InspectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SpecialityId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SpecialityId");
+
+                    b.ToTable("Consultations");
+                });
+
             modelBuilder.Entity("DiagnosisModel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -72,7 +130,7 @@ namespace EmailSendings.Migrations
 
                     b.HasIndex("InspectionModelId");
 
-                    b.ToTable("DiagnosisModel");
+                    b.ToTable("Diagnoses");
                 });
 
             modelBuilder.Entity("DoctorModel", b =>
@@ -206,7 +264,7 @@ namespace EmailSendings.Migrations
 
                     b.HasIndex("SpecialityId");
 
-                    b.ToTable("InspectionsConsultations");
+                    b.ToTable("InspectionConsultationModel");
                 });
 
             modelBuilder.Entity("InspectionModel", b =>
@@ -247,7 +305,7 @@ namespace EmailSendings.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("PreviousInspectionId")
+                    b.Property<Guid?>("PreviousInspectionId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Treatment")
@@ -303,6 +361,24 @@ namespace EmailSendings.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Spacialities");
+                });
+
+            modelBuilder.Entity("CommentModel", b =>
+                {
+                    b.HasOne("ConsultationModel", null)
+                        .WithMany("Comments")
+                        .HasForeignKey("ConsultationModelId");
+                });
+
+            modelBuilder.Entity("ConsultationModel", b =>
+                {
+                    b.HasOne("SpecialityModel", "Speciality")
+                        .WithMany()
+                        .HasForeignKey("SpecialityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Speciality");
                 });
 
             modelBuilder.Entity("DiagnosisModel", b =>
@@ -363,6 +439,11 @@ namespace EmailSendings.Migrations
                     b.Navigation("Doctor");
 
                     b.Navigation("Patient");
+                });
+
+            modelBuilder.Entity("ConsultationModel", b =>
+                {
+                    b.Navigation("Comments");
                 });
 
             modelBuilder.Entity("InspectionModel", b =>

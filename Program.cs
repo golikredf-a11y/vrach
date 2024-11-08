@@ -21,7 +21,14 @@ builder.Services.AddDbContext<ApplicationContext>(options =>
 
 builder.Services.AddSingleton<ITokenRevocationService, TokenRevocationService>();
 
-string? secretKey = Environment.GetEnvironmentVariable("JWT_KEY");;
+
+var secretKey = Environment.GetEnvironmentVariable("JWT_KEY");
+
+if (string.IsNullOrEmpty(secretKey))
+{
+    Console.WriteLine("Ошибка: Переменная среды JWT_KEY не установлена.");
+    secretKey = "YOUR_DEFAULT_SECRET_KEY"; 
+}
 
 var key = Encoding.ASCII.GetBytes(secretKey); 
 builder.Services.AddAuthentication(x =>

@@ -220,127 +220,110 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
          [Authorize] 
 
 
-    public async Task <IActionResult> AddInsp(Guid id, [FromBody] InspectionCreateModel inspection) 
+   public async Task<ActionResult<Guid>> AddInsp(Guid id, [FromBody] InspectionCreateModel inspection)
+{
+
+    var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id);
+
+    if (patient == null)
     {
-        if (!User.Identity.IsAuthenticated)
-    {
-        return Unauthorized(new { status = "error", message = "Unauthorized access" });
+        return BadRequest(new { message = "Invalid Patient" });
     }
 
-        var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id);
+    var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+    if (doctorIdClaim == null)
+    {
+        return BadRequest(new { message = "Invalid token" });
+    }
 
-        InspectionModel inspectionModel = new InspectionModel();
+    var doctorId = Guid.Parse(doctorIdClaim.Value);
+    var doctor = await _context.Doctors.FindAsync(doctorId);
+
+    if (doctor == null)
+    {
+        return BadRequest(new { message = "Invalid Doctor" });
+    }
+
+    InspectionModel inspectionModel = new InspectionModel();
+    inspectionModel.Add(
+        inspection.Date,
+        inspection.Anamnesis,
+        inspection.Complaints,
+        inspection.Treatment,
+        inspection.Conclusion,
+        inspection.NextVisitTime,
+        inspection.DeathDate,
+        doctor,
+        patient
+    );
+
+    var previousInspection = await _context.Inspections
+        .FirstOrDefaultAsync(i => i.Id == inspection.PreviousInspectionId);
+
+
+    if (previousInspection != null)
+    {
+        inspectionModel.AddId(previousInspection.BaseInspectionId);
+        inspectionModel.AddPrevious(inspectionModel.PreviousInspectionId);
+    }
+     
+     if (previousInspection == null && inspectionModel.PreviousInspectionId.HasValue) 
+     {
+        return BadRequest(new { message = "Invalid PreviousInspectionId" });
+     }
+
+    foreach (var diagnosis in inspection.Diagnoses)
+    {
+        var icdRecord = await _context.Records.FindAsync(diagnosis.icdDiagnosisId);
         
-        if (patient != null) 
+        if (icdRecord == null)
         {
-            var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
-            
-            if (doctorIdClaim == null)
-            {
-                return BadRequest(new { message = "Invalid token" });
-            }
-
-            var doctorId = Guid.Parse(doctorIdClaim.Value);
-
-            var doctor = await _context.Doctors.FindAsync(doctorId);
-
-            if (doctor == null) 
-            {
-
-             return BadRequest(new { message = "Invalid Doctor" });
-
-            }
-
-            inspectionModel.Add(
-            inspection.Date,
-            inspection.Anamnesis,
-            inspection.Complaints,
-            inspection.Treatment,
-            inspection.Conclusion,
-            inspection.NextVisitTime,
-            inspection.DeathDate, 
-            doctor, 
-            patient);
-
-          InspectionModel? inspection1 = new InspectionModel();
-          inspection1.AddPrevious(inspectionModel.BaseInspectionId);
-          
-          bool f = true;
-
-            while (string.IsNullOrEmpty(inspection1.PreviousInspectionId.ToString()))
-            {
-                inspection1 = _context.Inspections.FirstOrDefault(i => i.Id == inspection1.PreviousInspectionId.Value);
-                
-                if (inspection1 == null)
-                {
-                    f = false;
-                    break; 
-                }
-            }
-            if (f == true) 
-            {
-                inspectionModel.AddId(inspection1.BaseInspectionId);
-            }
-
-           for (int i = 0 ; i < inspection.Diagnoses.Count(); i++) 
-           {
-
-           var Icdrecord = await _context.Records.FirstOrDefaultAsync(d => d.Id == inspection.Diagnoses[i].icdDiagnosisId);
-
-           if (Icdrecord == null ) 
-           {
-                return BadRequest(new { message = "Invalid icdDiagnosisId" });
-
-           }
-
-            DiagnosisModel diagnosis = new DiagnosisModel();
-            
-            diagnosis.Add(Icdrecord, inspection.Diagnoses[i] );
-
-            inspectionModel.Diagnoses.Add(diagnosis);
-
-           }
-
-            for (int i = 0 ; i < inspection.Consultations.Count(); i++) 
-           {
-
-            var spec = await _context.Spacialities.FirstOrDefaultAsync(d => d.Id == inspection.Consultations[i].SpecialityId);
-            
-            if (spec == null)
-            {
-                return BadRequest(new { message = "specialities invalid" });
-            }
-
-            InspectionCommentModel inspectionCommentModel = new InspectionCommentModel();
-            inspectionCommentModel.Add(inspection.Consultations[i].Comment, doctor);
-
-
-            InspectionConsultationModel inspectionConsultationModel = new InspectionConsultationModel();
-
-            inspectionConsultationModel.Add(spec, inspectionModel.Id, inspectionCommentModel);
-            inspectionConsultationModel.AddComments();
-
-            inspectionModel.Consultations.Add(inspectionConsultationModel);
-           }
-
-           }
-        
-        else 
-        {
-            return BadRequest(new { message = "Invalid Patient" });
+            return BadRequest(new { message = $"Invalid icdDiagnosisId {diagnosis.icdDiagnosisId}" });
         }
-        try 
+        DiagnosisModel diagnosisModel = new DiagnosisModel();
+        diagnosisModel.Add(icdRecord, diagnosis);
+        _context.Diagnoses.Add(diagnosisModel);
+        inspectionModel.Diagnoses.Add(diagnosisModel);
+        _context.SaveChanges();
+    }
+
+    foreach (var consultation in inspection.Consultations)
+    {
+        var speciality = await _context.Spacialities.FindAsync(consultation.SpecialityId);
+        if (speciality == null)
         {
-        
-            await _context.Inspections.AddAsync(inspectionModel);
-            await _context.SaveChangesAsync(); 
-            return Ok(inspectionModel.Id); 
-        }
-        catch (Exception ex) 
-        {
-            return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+            return BadRequest(new { message = "Speciality invalid" });
         }
 
+        var inspectionCommentModel = new InspectionCommentModel();
+        inspectionCommentModel.Add(consultation.Comment, doctor);
+
+        CommentModel commentModel = new CommentModel();
+        commentModel.Add(inspectionCommentModel);
+        _context.Comments.Add(commentModel);
+
+        var inspectionConsultationModel = new InspectionConsultationModel();
+        inspectionConsultationModel.Add(speciality, inspectionModel.Id, inspectionCommentModel);
+        inspectionConsultationModel.AddComments();
+        inspectionModel.Consultations.Add(inspectionConsultationModel);
+
+        ConsultationModel consultationModel = new ConsultationModel();
+        consultationModel.Add(inspectionConsultationModel);
+        consultationModel.Comments.Add(commentModel);
+
+        _context.Consultations.Add(consultationModel) ;
+    }
+
+    try
+    {
+        await _context.Inspections.AddAsync(inspectionModel);
+        await _context.SaveChangesAsync();
+        return Ok(inspectionModel.Id);
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
+    }
 
     }
 
@@ -351,29 +334,26 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
     [HttpGet("{id}")]
         [Authorize] 
 
-    public  ActionResult < PatientModel > GetPatient(Guid Id) 
-    {
-        if (!User.Identity.IsAuthenticated)
+    public async Task<ActionResult<PatientModel>> GetPatient(Guid id) 
+{
+    if (!User .Identity.IsAuthenticated)
     {
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
-        var patient =  _context.Patients.FirstOrDefaultAsync(d => d.Id == Id);
-        
-        if (patient == null) 
-        {
-            return BadRequest(new { message = "Invalid Id" });
-        }
-
-        try 
-        {
-            return Ok(patient);
-        }
-            catch 
-        {
-            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
-        }
-
+    var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id); 
+    if (patient == null)
+    {
+        return BadRequest(new { message = "Invalid Id" });
     }
+    try
+    {
+        return Ok(patient);
+    }
+    catch
+    {
+        return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" });
+    }
+}
 
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -394,35 +374,51 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [HttpGet("{id}/inspections/search")]
          [Authorize] 
-    public async Task<ActionResult<List<InspectionShortModel>>> GetShortInspection([FromQuery] ShortInspFilter shortInspFilter) 
+    public async Task<ActionResult<List<InspectionShortModel>>> GetShortInspection(  Guid id, [FromQuery] string Request ) 
 {
-    if (!User .Identity.IsAuthenticated)
+    if (!User.Identity.IsAuthenticated)
     {
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
-    var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == shortInspFilter.Id);
+
+    if (!ModelState.IsValid)
+    {
+        return BadRequest(new { status = "error", message = "Invalid arguments" });
+    }
+
+    var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id);
     
-    if (patient == null) 
+    if (patient == null)
     {
         return BadRequest(new { message = "Invalid Id" });
     }
 
     var diagnoses = await _context.Diagnoses
-        .Where(p => p.Name.Contains(shortInspFilter.Request) || p.Code.Contains(shortInspFilter.Request))
-        .ToListAsync(); 
+        .Where(d => d.Name.Contains(Request) || d.Code.Contains(Request))
+        .ToListAsync();
 
     if (!diagnoses.Any())
     {
-        return Ok(new List<InspectionShortModel>()); 
+        return BadRequest(new { message = "Invalid Diagnosis" });
     }
+
     var diagnosisIds = diagnoses.Select(d => d.Id).ToList();
+
     var inspections = await _context.Inspections
-        .Where(i => i.Diagnoses.Any(d => diagnosisIds.Contains(d.Id)) && i.Patient.Id == patient.Id) 
-        .ToListAsync(); 
+        .Where(i => i.Patient.Id == patient.Id && i.Diagnoses.Any(d => diagnosisIds.Contains(d.Id)))
+        .ToListAsync();
+
+    if (!inspections.Any())
+    {
+        return NotFound(new { message = "No inspections found for the specified diagnosis" });
+    }
 
     var inspectionShortModels = inspections.Select(i => new InspectionShortModel
     {
         Id = i.Id,
+        CreateTime = i.CreateTime,
+        Date = i.Date,
+        Diagnosis = i.Diagnoses.FirstOrDefault(d => diagnosisIds.Contains(d.Id))
     }).ToList();
 
     try {
@@ -483,10 +479,7 @@ public class DoctorController : ControllerBase
         }
 
 
-        if (doctorR.Password.Any(char.IsDigit)) 
-        {
-            return BadRequest(new { status = "error", message = "Passport Hasn't a char " });
-        }
+        
         
         doctor.Add(doctorR.Name, doctorR.Birthday, doctorR.Email, doctorR.Gender, doctorR.Phone);
         doctor.AddP(doctorR.Password);
@@ -572,7 +565,7 @@ public class DoctorController : ControllerBase
             return Unauthorized(new { status = "error", message = "Invalid email or password" });
         }
 
-            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY"); 
+        var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY"); 
 
         if (string.IsNullOrEmpty(jwtKey))
         {
@@ -607,7 +600,7 @@ public class DoctorController : ControllerBase
     }
     catch(Exception e)
      {
-        Console.Error.WriteLine($"Error registering doctor: {e}");
+        Console.Error.WriteLine($"Error loggin doctor: {e}");
 
         return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
     }
@@ -987,13 +980,13 @@ public class InspectionsController : ControllerBase
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
       [HttpGet("{id}")]
            [Authorize] 
-    public  ActionResult < InspectionModel > GetInspection(Guid Id) 
+    public  ActionResult < InspectionModel > GetInspection(Guid id) 
 {
       if (!User.Identity.IsAuthenticated)
     {
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
-        var inspectionModel =  _context.Inspections.FirstOrDefaultAsync(d => d.Id == Id);
+        var inspectionModel =  _context.Inspections.FirstOrDefaultAsync(d => d.Id == id);
         
         if (inspectionModel == null) 
         {
@@ -1021,13 +1014,13 @@ public class InspectionsController : ControllerBase
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
       [HttpPut("{id}")]
            [Authorize] 
-    public async Task < ActionResult < InspectionModel >> PutInspection(Guid Id, [FromBody] InspectionEditModel inspectionEditModel ) 
+    public async Task < ActionResult < InspectionModel >> PutInspection(Guid id, [FromBody] InspectionEditModel inspectionEditModel ) 
 {
       if (!User.Identity.IsAuthenticated)
         {
             return Unauthorized(new { status = "error", message = "Unauthorized access" });
         }
-        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == Id);
+        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == id);
         
         if (inspectionModel == null) 
         {
@@ -1079,13 +1072,14 @@ public class InspectionsController : ControllerBase
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
       [HttpGet("{id}/chain")]
            [Authorize] 
-    public async Task< ActionResult < InspectionModel > > GetInspectionChain(Guid Id) 
+    public async Task< ActionResult < InspectionModel > > GetInspectionChain(Guid id) 
     {
     if (!User.Identity.IsAuthenticated)
     {
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
-        var inspectionModel =  _context.Inspections.FirstOrDefault(d => d.Id == Id && d.PreviousInspectionId == null);
+
+        var inspectionModel =  _context.Inspections.FirstOrDefault(d => d.Id == id && d.PreviousInspectionId == null);
         
         if (inspectionModel == null) 
         {
@@ -1105,12 +1099,21 @@ public class InspectionsController : ControllerBase
             if (inspectionPreviewModels.Count() > 0)
             {
                 var mainDiagnosis = inspection.Diagnoses.FirstOrDefault(d => d.Type == DiagnosisType.Main);
-                if (mainDiagnosis != null) {
+                
+                if (mainDiagnosis != null) 
+                {
                 inspectionPreviewModels.Add(new InspectionPreviewModel
                 {
                     Id = inspection.Id,
                     PreviousId = inspection.PreviousInspectionId,
-                    Diagnoses = mainDiagnosis
+                    Diagnoses = mainDiagnosis,
+                    Date =  inspection.Date,
+                     CreateTime = inspection.CreateTime,
+                     Conclusion = inspection.Conclusion,
+                     Patient = inspection.Patient.Name,
+                     PatientId = inspection.Patient.Id,
+                     Doctor = inspection.Doctor.Name,
+                     DoctorId = inspection.Doctor.Id,
                 });
                 }
             }
@@ -1162,21 +1165,20 @@ public class ConsultationController : ControllerBase
       [HttpGet("{id}")]
            [Authorize] 
 
-        public async Task < ActionResult < CommentModel >> GetCons(Guid Id )  {
+        public async Task < ActionResult < ConsultationModel >> GetCons(Guid id )  {
             
         if (!User.Identity.IsAuthenticated)
         {
             return Unauthorized(new { status = "error", message = "Unauthorized access" });
         }   
         
-        var Cons =  await _context.Comments.FirstOrDefaultAsync(d => d.Id == Id );
+        var Cons =  await _context.Consultations.FirstOrDefaultAsync(d => d.Id == id );
 
         if (Cons == null) 
         {
             return BadRequest (new { message = "Invalid Id or Consultation didnt find" });
         }
             
-
         try 
         {
             return Ok(Cons);
@@ -1192,7 +1194,7 @@ public class ConsultationController : ControllerBase
 
 
 
-/// <summary>
+    /// <summary>
     /// Edit comment
     /// </summary>
     /// 
@@ -1204,7 +1206,7 @@ public class ConsultationController : ControllerBase
       [HttpPut("comment/{id}")]
            [Authorize] 
 
-        public async Task < ActionResult < CommentModel >> PutCons(Guid Id , [FromBody] InspectionCommentCreateModel inspectionCommentCreateModel)  
+        public async Task < ActionResult < CommentModel >> PutCons(Guid id , [FromBody] InspectionCommentCreateModel inspectionCommentCreateModel)  
         {
             
         if (!User.Identity.IsAuthenticated)
@@ -1212,20 +1214,20 @@ public class ConsultationController : ControllerBase
             return Unauthorized(new { status = "error", message = "Unauthorized access" });
         }   
         
-        var Cons =  await _context.Comments.FirstOrDefaultAsync(d => d.Id == Id );
+        var Com =  await _context.Comments.FirstOrDefaultAsync(d => d.Id == id );
 
 
-        if (Cons == null) 
+        if (Com == null) 
         {
-            return BadRequest (new { message = "Invalid Id or Consultation didnt find" });
+            return BadRequest (new { message = "Invalid Id or Comment didnt find" });
         }
             
-        Cons.Update(inspectionCommentCreateModel.Content);
+        Com.Update(inspectionCommentCreateModel.Content);
 
         try 
         {
             await _context.SaveChangesAsync();
-            return Ok(Cons);
+            return Ok(200);
 
         }
         catch 
@@ -1247,7 +1249,7 @@ public class ConsultationController : ControllerBase
       [HttpPost("{id}/comment")]
            [Authorize] 
 
-        public async Task < ActionResult < CommentModel >> PostCons(Guid Id , [FromBody] CommentCreateModel commentCreateModel)  
+        public async Task < ActionResult < CommentModel >> PostCons(Guid id , [FromBody] CommentCreateModel commentCreateModel)  
         {
             
         if (!User.Identity.IsAuthenticated)
@@ -1255,7 +1257,7 @@ public class ConsultationController : ControllerBase
             return Unauthorized(new { status = "error", message = "Unauthorized access" });
         }   
         
-        var Cons =  await _context.Consultations.FirstOrDefaultAsync(d => d.Id == Id );
+        var Cons =  await _context.Consultations.FirstOrDefaultAsync(d => d.Id == id );
 
 
         if (Cons == null) 
@@ -1299,7 +1301,7 @@ public class ConsultationController : ControllerBase
             Cons.Comments.Add(commentModel);
             _context.Comments.Add(commentModel);
             await _context.SaveChangesAsync();
-            return Ok(commentModel);
+            return Ok(commentModel.Id);
 
         }
         catch 

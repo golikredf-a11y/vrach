@@ -26,13 +26,16 @@ public  class InspectionModel
 
     public Guid? PreviousInspectionId {get; set;}
       
-    public List < DiagnosisModel> Diagnoses {get ; set; } 
+    public List < DiagnosisModel> Diagnoses {get ; set; } = new List<DiagnosisModel>();
 
     public PatientModel Patient {get; set;} = new PatientModel();
 
     public DoctorModel Doctor {get;set;} = new DoctorModel();
     public List <InspectionConsultationModel> Consultations {get; set;} = new List<InspectionConsultationModel>();
 
+
+
+  
 
     public void Add(DateTime date, string anamnesis, string complaints, string treatment, Conclusion conclusion,
      DateTime nextVisitTime, DateTime deathDate, DoctorModel doctor, PatientModel patient) 

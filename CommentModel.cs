@@ -20,8 +20,13 @@ public class CommentModel
     public string Author {get;set;}
     public Guid? ParentId{get;set;}
 
-    public void Add (InspectionCommentCreateModel inspectionCommentCreateModel) {
-
+    public void Add (InspectionCommentModel inspectionCommentCreateModel) 
+    {
+        Author = inspectionCommentCreateModel.Author.Name;
+        AuthorId = inspectionCommentCreateModel.Author.Id;
+        Id = inspectionCommentCreateModel.Id;
+        CreateTime = inspectionCommentCreateModel.CreateTime;
+        Content = inspectionCommentCreateModel.Content;
     }
 
     public void Update(string content) 

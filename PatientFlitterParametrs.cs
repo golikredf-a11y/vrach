@@ -7,7 +7,7 @@ public class PatientFilterParameters
 {
 
     
-    public string Name { get; set; }
+    public string Name { get; set; } ="";
     
     public List <Conclusion?> Conclusions { get; set; }
             
