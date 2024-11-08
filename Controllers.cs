@@ -106,10 +106,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
     public  ActionResult <List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
     {
-        if (!User.Identity.IsAuthenticated)
-        {
-        return Unauthorized(new { status = "error", message = "Unauthorized access" });
-        }
+        
 
         var patients = new PatientPagedListModel();
         
@@ -143,6 +140,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         {
             PatirntsWithI = _patientService.GetPatientsWithNewtVisit(patients.Patients, filterParameters.Conclusions);
         } 
+        Console.WriteLine(PatirntsWithI.Count());
 
     switch (filterParameters.Sorting)
     {
@@ -1067,14 +1065,14 @@ var inspectionModel = await _context.Inspections
             inspectionModel.Diagnoses.Add(diagnosis);
 
            }
-            
-           inspectionModel.Update(inspectionEditModel);
+            Console.WriteLine(inspectionModel.Complaints);
+            inspectionModel.Update(inspectionEditModel);
+            Console.WriteLine(inspectionModel.Complaints);
 
-        
             try
             {
                 await _context.SaveChangesAsync();
-                return Ok(new { status = "success", message = "Profile updated successfully" });
+                return Ok(new { status = "success", message = "Insp updated successfully" });
             }
             catch (DbUpdateException ex)
             {
@@ -1261,7 +1259,7 @@ public class ConsultationController : ControllerBase
         {
             return BadRequest (new { message = "Invalid Id or Comment didnt find" });
         }
-            
+
         Com.Update(inspectionCommentCreateModel.Content);
 
         try 
