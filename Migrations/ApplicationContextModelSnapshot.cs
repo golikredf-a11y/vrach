@@ -277,14 +277,14 @@ namespace EmailSendings.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid>("BaseInspectionId")
+                    b.Property<Guid?>("BaseInspectionId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Complaints")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("Conclusion")
+                    b.Property<int?>("Conclusion")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("CreateTime")
@@ -293,13 +293,13 @@ namespace EmailSendings.Migrations
                     b.Property<DateTime>("Date")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("DeathDate")
+                    b.Property<DateTime?>("DeathDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("DoctorId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("NextVisitTime")
+                    b.Property<DateTime?>("NextVisitTime")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("PatientId")

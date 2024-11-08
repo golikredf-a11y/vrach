@@ -18,9 +18,9 @@ public string Complaints {get;set;} ="";
 
 public string Treatment {get;set;} = "";
 
-public DateTime NextVisitDate {get;set;}
+public DateTime? NextVisitDate {get;set;} 
 
-public DateTime DeathDate {get;set;}
+public DateTime? DeathDate {get;set;}
 
 [Required]
 public List< DiagnosisCreateModel> Diagnoses {get;set;} = new List<DiagnosisCreateModel> (); 
@@ -36,6 +36,6 @@ public List< DiagnosisCreateModel> Diagnoses {get;set;} = new List<DiagnosisCrea
     }
     
     [Required]
-    public Enum Conclusion {get;set;}
+    public Conclusion Conclusion {get;set;} 
 
 }

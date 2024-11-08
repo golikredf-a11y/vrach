@@ -16,21 +16,20 @@ public  class InspectionModel
  
     public string Complaints {get; set;}
 
-    public Conclusion Conclusion {get; set;}
+    public Conclusion? Conclusion {get; set;}
 
-    public DateTime NextVisitTime {get; set; }
+    public DateTime? NextVisitTime {get; set; }
 
-    public DateTime DeathDate {get; set; }
+    public DateTime? DeathDate {get; set; }
 
-    public Guid BaseInspectionId {get; set;}
+    public Guid? BaseInspectionId {get; set;}
 
     public Guid? PreviousInspectionId {get; set;}
       
     public List < DiagnosisModel> Diagnoses {get ; set; } = new List<DiagnosisModel>();
 
-    public PatientModel Patient {get; set;} = new PatientModel();
-
-    public DoctorModel Doctor {get;set;} = new DoctorModel();
+    public PatientModel Patient {get; set;} 
+    public DoctorModel Doctor {get;set;} 
     public List <InspectionConsultationModel> Consultations {get; set;} = new List<InspectionConsultationModel>();
 
 
@@ -53,7 +52,7 @@ public  class InspectionModel
             Doctor = doctor;
     }
 
-    public void AddId (Guid id) 
+    public void AddId (Guid? id) 
     {
       BaseInspectionId = id;
     }
@@ -65,11 +64,17 @@ public  class InspectionModel
 
   public void Update (InspectionEditModel inspectionEditModel) 
   {
-      DeathDate = inspectionEditModel.DeathDate.ToUniversalTime();
-      NextVisitTime = inspectionEditModel.NextVisitDate.ToUniversalTime();
+    if (inspectionEditModel.DeathDate != null) {
+
+      DeathDate = inspectionEditModel.DeathDate?.ToUniversalTime(); }
+      if (inspectionEditModel.NextVisitDate != null) {
+
+        NextVisitTime = inspectionEditModel.NextVisitDate?.ToUniversalTime();
+       }
       Treatment = inspectionEditModel.Treatment;
       Complaints = inspectionEditModel.Complaints;
       Anamnesis = inspectionEditModel.Anamnesis;
+      Conclusion = inspectionEditModel.Conclusion;
   }
     
 }

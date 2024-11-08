@@ -48,7 +48,7 @@ public class DoctorModel
     {
         Name = doctorEditModel.Name;
         Gender = doctorEditModel.Gender;
-        Birthday = doctorEditModel.Birthday;
+        Birthday = doctorEditModel.Birthday.ToUniversalTime();
         Email = doctorEditModel.Email;
         Phone = doctorEditModel.Phone;
 

@@ -27,10 +27,13 @@ public class CommentModel
         Id = inspectionCommentCreateModel.Id;
         CreateTime = inspectionCommentCreateModel.CreateTime;
         Content = inspectionCommentCreateModel.Content;
+        ModifyTime = DateTime.UtcNow;
     }
 
     public void Update(string content) 
     {
+                ModifyTime = DateTime.UtcNow;
+
         Content = content;
         ModifyTime = DateTime.UtcNow;
     }
@@ -42,5 +45,7 @@ public class CommentModel
         Id = Guid.NewGuid();
         Author = doctor.Name;
         AuthorId = doctor.Id;
+                ModifyTime = DateTime.UtcNow;
+
     }
 }

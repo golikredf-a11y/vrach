@@ -244,6 +244,9 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         return BadRequest(new { message = "Invalid Doctor" });
     }
 
+    var patientModel = patient;
+    var doctormodel = doctor;
+
     InspectionModel inspectionModel = new InspectionModel();
     inspectionModel.Add(
         inspection.Date,
@@ -253,9 +256,10 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         inspection.Conclusion,
         inspection.NextVisitTime,
         inspection.DeathDate,
-        doctor,
-        patient
+        doctormodel,
+        patientModel
     );
+        Console.WriteLine(inspectionModel.Doctor.Id);
 
     var previousInspection = await _context.Inspections
         .FirstOrDefaultAsync(i => i.Id == inspection.PreviousInspectionId);
@@ -263,11 +267,18 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
     if (previousInspection != null)
     {
-        inspectionModel.AddId(previousInspection.BaseInspectionId);
+        if  (previousInspection.BaseInspectionId == null) 
+        {
+            inspectionModel.AddId(inspectionModel.PreviousInspectionId);
+        }
+        else inspectionModel.AddId(previousInspection.BaseInspectionId);
+
         inspectionModel.AddPrevious(inspectionModel.PreviousInspectionId);
+
+       
     }
-     
-     if (previousInspection == null && inspectionModel.PreviousInspectionId.HasValue) 
+
+     else if (previousInspection == null && !String.IsNullOrEmpty(inspectionModel.PreviousInspectionId.ToString())) 
      {
         return BadRequest(new { message = "Invalid PreviousInspectionId" });
      }
@@ -284,12 +295,12 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         diagnosisModel.Add(icdRecord, diagnosis);
         _context.Diagnoses.Add(diagnosisModel);
         inspectionModel.Diagnoses.Add(diagnosisModel);
-        _context.SaveChanges();
     }
 
     foreach (var consultation in inspection.Consultations)
     {
         var speciality = await _context.Spacialities.FindAsync(consultation.SpecialityId);
+        
         if (speciality == null)
         {
             return BadRequest(new { message = "Speciality invalid" });
@@ -363,7 +374,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
          [Authorize] 
     public  ActionResult < List<InspectionPagedListModel> > GetInspections([FromQuery] IspFillter ispFillter ) 
     {
-                    return Ok();
+        return Ok();
 
     }
 
@@ -376,11 +387,6 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
          [Authorize] 
     public async Task<ActionResult<List<InspectionShortModel>>> GetShortInspection(  Guid id, [FromQuery] string Request ) 
 {
-    if (!User.Identity.IsAuthenticated)
-    {
-        return Unauthorized(new { status = "error", message = "Unauthorized access" });
-    }
-
     if (!ModelState.IsValid)
     {
         return BadRequest(new { status = "error", message = "Invalid arguments" });
@@ -980,13 +986,10 @@ public class InspectionsController : ControllerBase
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
       [HttpGet("{id}")]
            [Authorize] 
-    public  ActionResult < InspectionModel > GetInspection(Guid id) 
+    public  async Task <ActionResult < InspectionModel > > GetInspection(Guid id) 
 {
-      if (!User.Identity.IsAuthenticated)
-    {
-        return Unauthorized(new { status = "error", message = "Unauthorized access" });
-    }
-        var inspectionModel =  _context.Inspections.FirstOrDefaultAsync(d => d.Id == id);
+    
+        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == id);
         
         if (inspectionModel == null) 
         {
@@ -1001,7 +1004,7 @@ public class InspectionsController : ControllerBase
         {
             return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
         }
-        }
+}
 
 /// <summary>
     /// Edit concrete inspection
@@ -1014,12 +1017,13 @@ public class InspectionsController : ControllerBase
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
       [HttpPut("{id}")]
            [Authorize] 
-    public async Task < ActionResult < InspectionModel >> PutInspection(Guid id, [FromBody] InspectionEditModel inspectionEditModel ) 
+    public async  Task<IActionResult>  PutInspection(Guid id, [FromBody] InspectionEditModel inspectionEditModel ) 
 {
-      if (!User.Identity.IsAuthenticated)
-        {
-            return Unauthorized(new { status = "error", message = "Unauthorized access" });
-        }
+    if (!ModelState.IsValid)
+    {
+        return BadRequest(ModelState);
+    }
+
         var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == id);
         
         if (inspectionModel == null) 
@@ -1035,7 +1039,6 @@ public class InspectionsController : ControllerBase
            if (Icdrecord == null ) 
            {
                 return BadRequest(new { message = "Invalid icdDiagnosisId" });
-
            }
 
             DiagnosisModel diagnosis = new DiagnosisModel();
@@ -1045,20 +1048,24 @@ public class InspectionsController : ControllerBase
             inspectionModel.Diagnoses.Add(diagnosis);
 
            }
-
+            
            inspectionModel.Update(inspectionEditModel);
 
-
-
-        try 
-        {
-            _context.SaveChanges();
-            return Ok("Sucsess");
-        }
-            catch 
-        {
-            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
-        }
+        
+            try
+            {
+                await _context.SaveChangesAsync();
+                return Ok(new { status = "success", message = "Profile updated successfully" });
+            }
+            catch (DbUpdateException ex)
+            {
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+            }
+            catch (Exception ex)
+            {
+                
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+            }
         }
 
 
@@ -1079,7 +1086,7 @@ public class InspectionsController : ControllerBase
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
 
-        var inspectionModel =  _context.Inspections.FirstOrDefault(d => d.Id == id && d.PreviousInspectionId == null);
+        var inspectionModel =  await _context.Inspections.FirstOrDefaultAsync(d => d.Id == id && (d.PreviousInspectionId == null));
         
         if (inspectionModel == null) 
         {
@@ -1095,36 +1102,38 @@ public class InspectionsController : ControllerBase
         while (inspectionQueue.Count > 0)
         {
             var inspection = inspectionQueue.Dequeue();
+            
+            var childInspections = _context.Inspections.Where(i => i.PreviousInspectionId == inspection.Id).ToList();
 
-            if (inspectionPreviewModels.Count() > 0)
+
+            if (inspectionPreviewModels.Count() > 0 || inspection.PreviousInspectionId == inspectionModel.Id)
             {
                 var mainDiagnosis = inspection.Diagnoses.FirstOrDefault(d => d.Type == DiagnosisType.Main);
                 
+
                 if (mainDiagnosis != null) 
                 {
-                inspectionPreviewModels.Add(new InspectionPreviewModel
+                    bool Chain = true;
+                    bool Nested = false; 
+
+                if (childInspections.Count() > 0) 
                 {
-                    Id = inspection.Id,
-                    PreviousId = inspection.PreviousInspectionId,
-                    Diagnoses = mainDiagnosis,
-                    Date =  inspection.Date,
-                     CreateTime = inspection.CreateTime,
-                     Conclusion = inspection.Conclusion,
-                     Patient = inspection.Patient.Name,
-                     PatientId = inspection.Patient.Id,
-                     Doctor = inspection.Doctor.Name,
-                     DoctorId = inspection.Doctor.Id,
-                });
+                    Chain = false;
+                    Nested = true;
+                }
+                InspectionPreviewModel inspectionPreviewModel = new InspectionPreviewModel(inspection, mainDiagnosis, Chain, Nested );
+                inspectionPreviewModels.Add(inspectionPreviewModel);
                 }
             }
 
-            var childInspections = _context.Inspections.Where(i => i.PreviousInspectionId == inspection.Id).ToList();
+
             foreach (var child in childInspections)
             {
                 inspectionQueue.Enqueue(child);
             }
 
         }
+
         try 
         {
             return Ok(inspectionPreviewModels);
@@ -1206,7 +1215,7 @@ public class ConsultationController : ControllerBase
       [HttpPut("comment/{id}")]
            [Authorize] 
 
-        public async Task < ActionResult < CommentModel >> PutCons(Guid id , [FromBody] InspectionCommentCreateModel inspectionCommentCreateModel)  
+        public async Task < ActionResult > PutCons(Guid id , [FromBody] InspectionCommentCreateModel inspectionCommentCreateModel)  
         {
             
         if (!User.Identity.IsAuthenticated)
@@ -1249,7 +1258,7 @@ public class ConsultationController : ControllerBase
       [HttpPost("{id}/comment")]
            [Authorize] 
 
-        public async Task < ActionResult < CommentModel >> PostCons(Guid id , [FromBody] CommentCreateModel commentCreateModel)  
+        public async Task < ActionResult < CommentModel > > PostCons(Guid id , [FromBody] CommentCreateModel commentCreateModel)  
         {
             
         if (!User.Identity.IsAuthenticated)

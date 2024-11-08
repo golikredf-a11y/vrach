@@ -18,7 +18,7 @@ public class ConsultationModel
     public void Add(InspectionConsultationModel inspectionConsultationModel) 
     {
         Id = inspectionConsultationModel.Id;
-        CreateTime = inspectionConsultationModel.CreateTime;
+        CreateTime = inspectionConsultationModel.CreateTime.ToUniversalTime();
         InspectionId = inspectionConsultationModel.InspectionId;
         Speciality = inspectionConsultationModel.Speciality;
     }
