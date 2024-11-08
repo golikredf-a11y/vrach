@@ -14,13 +14,28 @@ public class CommentModel
 [Required]
     public string Content {get;set;}
     [Required]
-    public Guid AthorId	{get;set;}
+    public Guid AuthorId	{get;set;}
     
     [Required]
     public string Author {get;set;}
-    public Guid ParentId{get;set;}
+    public Guid? ParentId{get;set;}
 
     public void Add (InspectionCommentCreateModel inspectionCommentCreateModel) {
-        
+
+    }
+
+    public void Update(string content) 
+    {
+        Content = content;
+        ModifyTime = DateTime.UtcNow;
+    }
+    public void AddCom(CommentCreateModel commentCreateModel, DoctorModel doctor) 
+    {
+        Content = commentCreateModel.Context;
+        ParentId = commentCreateModel.ParentId;
+        CreateTime = DateTime.UtcNow;
+        Id = Guid.NewGuid();
+        Author = doctor.Name;
+        AuthorId = doctor.Id;
     }
 }

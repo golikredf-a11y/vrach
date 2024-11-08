@@ -1103,6 +1103,8 @@ public class InspectionsController : ControllerBase
             return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
         }
     }
+
+    
 }
 
 [Route("api/[controller]")]
@@ -1160,7 +1162,130 @@ public class ConsultationController : ControllerBase
         }
         }
 
+
+
+
+/// <summary>
+    /// Edit comment
+    /// </summary>
+    /// 
+
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+      [HttpPut("comment/{id}")]
+           [Authorize] 
+
+        public async Task < ActionResult < CommentModel >> PutCons(Guid Id , [FromBody] InspectionCommentCreateModel inspectionCommentCreateModel)  
+        {
+            
+        if (!User.Identity.IsAuthenticated)
+        {
+            return Unauthorized(new { status = "error", message = "Unauthorized access" });
+        }   
+        
+        var Cons =  await _context.Comments.FirstOrDefaultAsync(d => d.Id == Id );
+
+
+        if (Cons == null) 
+        {
+            return BadRequest (new { message = "Invalid Id or Consultation didnt find" });
+        }
+            
+        Cons.Update(inspectionCommentCreateModel.Content);
+
+        try 
+        {
+            await _context.SaveChangesAsync();
+            return Ok(Cons);
+
+        }
+        catch 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+        }
+        }
+
+
+
+/// <summary>
+    /// Add comment to concrete consultation 
+    /// </summary>
+    /// 
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+      [HttpPost("{id}/comment")]
+           [Authorize] 
+
+        public async Task < ActionResult < CommentModel >> PostCons(Guid Id , [FromBody] CommentCreateModel commentCreateModel)  
+        {
+            
+        if (!User.Identity.IsAuthenticated)
+        {
+            return Unauthorized(new { status = "error", message = "Unauthorized access" });
+        }   
+        
+        var Cons =  await _context.Consultations.FirstOrDefaultAsync(d => d.Id == Id );
+
+
+        if (Cons == null) 
+        {
+            return BadRequest (new { message = "Invalid Id or Consultation didnt find" });
+        }
+            
+        bool exists = await _context.Comments
+        .AnyAsync(c => c.Id == commentCreateModel.ParentId);
+
+        if (!exists) 
+        {
+            return BadRequest (new { message = "Invalid ParentId" });
+        }
+
+        CommentModel commentModel = new CommentModel();
+        
+        var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+            
+            if (doctorIdClaim == null)
+            {
+                return BadRequest(new { message = "Invalid token" });
+            }
+
+            var doctorId = Guid.Parse(doctorIdClaim.Value);
+
+            var doctor = await _context.Doctors.FindAsync(doctorId);
+
+            if (doctor == null) 
+            {
+                
+                return BadRequest(new { message = "Invalid doctor" });
+
+            }
+
+            commentModel.AddCom(commentCreateModel, doctor);
+
+            
+        try 
+        {
+            Cons.Comments.Add(commentModel);
+            _context.Comments.Add(commentModel);
+            await _context.SaveChangesAsync();
+            return Ok(commentModel);
+
+        }
+        catch 
+        {
+            return StatusCode(500, new ResponseModel { Status = "error", Message = "JWT key not found" }); 
+        }
+        }
+
+
+
 }
+
+
 }
 
 
