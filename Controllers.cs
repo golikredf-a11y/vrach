@@ -868,10 +868,7 @@ public class DoctorController : ControllerBase
                 return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
             }
 
-            req = req
-            .Skip((revocationFillter.Page - 1) * revocationFillter.Size)
-            .Take(revocationFillter.Size)
-            .ToList();
+            req = GetPaginatedItems(req, revocationFillter.Page, revocationFillter.Size);
 
             icd10SearchModel.Pagination.Add(revocationFillter.Size, revocationFillter.Page);
             icd10SearchModel.Add(req);
@@ -891,6 +888,11 @@ public class DoctorController : ControllerBase
                 return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
             }
 
+        }
+
+        private List<T> GetPaginatedItems<T>(List<T> items, int page, int size)
+        {
+            return items.Skip((page - 1) * size).Take(size).ToList();
         }
         /// <summary>
         /// Get specialities list
@@ -940,10 +942,7 @@ public class DoctorController : ControllerBase
             }
             specialitiesPagedListModel.Pagination.AddCount(req.Count);
 
-            req = req
-            .Skip((specialityFillter.Page - 1) * specialityFillter.Size)
-            .Take(specialityFillter.Size)
-            .ToList();
+            req = GetPaginatedItems(req, specialityFillter.Page, specialityFillter.Size);
 
 
 
