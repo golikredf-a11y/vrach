@@ -457,7 +457,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel model)
 public class DoctorController : ControllerBase
 {
     private readonly ApplicationContext _context;
-
+    private const int TokenExpirationMinutes = 30;
     private readonly ITokenRevocationService _tokenRevocationService;
 
     public DoctorController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
@@ -592,7 +592,7 @@ public class DoctorController : ControllerBase
 
         var TokenString = GenerateJwtToken(
             doctor,
-            DateTime.UtcNow.AddMinutes(30),
+            DateTime.UtcNow.AddMinutes(TokenExpirationMinutes),
             jwtKey
         );
         try 
