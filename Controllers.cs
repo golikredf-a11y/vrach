@@ -509,7 +509,7 @@ public class DoctorController : ControllerBase
 
         if (!isSpeciality) 
         {
-        return BadRequest(new { status = "error", message = "Speciality isnt" });
+            return BadRequest(new { status = "error", message = "Speciality isnt" });
         }
 
         try
@@ -518,30 +518,19 @@ public class DoctorController : ControllerBase
 
             int r = await _context.SaveChangesAsync();
 
-            var tokenHandler = new JwtSecurityTokenHandler();
-            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY"); 
+            
+            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
 
             if (string.IsNullOrEmpty(jwtKey))
             {
                 throw new InvalidOperationException("JWT_KEY не установлен в переменных окружения.");
             }
 
-            var key = Encoding.ASCII.GetBytes(jwtKey);
-
-            var tokenDescriptor = new SecurityTokenDescriptor
-            {
-                Subject = new ClaimsIdentity(new Claim[]
-                {
-                    new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()), 
-                    new Claim(ClaimTypes.NameIdentifier, doctor.Email),
-
-                }),
-                Expires = DateTime.UtcNow.AddHours(1), 
-                SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-            };
-
-            var token = tokenHandler.CreateToken(tokenDescriptor);
-            var tokenString = tokenHandler.WriteToken(token);
+            var tokenString = GenerateJwtToken(
+                doctor,
+                DateTime.UtcNow.AddHours(1),
+                jwtKey
+            );
 
             return Ok(new { Token = tokenString }); 
         }
@@ -551,15 +540,39 @@ public class DoctorController : ControllerBase
             return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
         }
     }
+
+
+    private string GenerateJwtToken(DoctorModel doctor, DateTime expiration, string jwtKey)
+    {
+        var key = Encoding.ASCII.GetBytes(jwtKey);
+
+        var tokenHandler = new JwtSecurityTokenHandler();
+
+        var tokenDescriptor = new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity(new Claim[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()),
+                new Claim(ClaimTypes.NameIdentifier, doctor.Email),
+            }),
+            Expires = expiration,
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(key),
+                SecurityAlgorithms.HmacSha256Signature
+            )
+        };
+        var token = tokenHandler.CreateToken(tokenDescriptor);
+        return tokenHandler.WriteToken(token);
+    }
     
     /// <summary>
     /// Log in to the sysytem
     /// </summary> 
     [ProducesResponseType(StatusCodes.Status200OK)]
-[ProducesResponseType(StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)]
-[ProducesResponseType(StatusCodes.Status500InternalServerError)]
-  [HttpPost("login")]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    [HttpPost("login")]
     [AllowAnonymous]
 
     public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
@@ -578,45 +591,32 @@ public class DoctorController : ControllerBase
             return Unauthorized(new { status = "error", message = "Invalid email or password" });
         }
 
-        var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY"); 
+        var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
 
         if (string.IsNullOrEmpty(jwtKey))
         {
             return StatusCode(500, new { status = "error", message = "JWT key not found" });
         }
 
-
-        var key = Encoding.ASCII.GetBytes(jwtKey);
-        var tokenHandler = new JwtSecurityTokenHandler();
-        var accessTokenDescriptor = new SecurityTokenDescriptor
+        var TokenString = GenerateJwtToken(
+            doctor,
+            DateTime.UtcNow.AddMinutes(30),
+            jwtKey
+        );
+        try 
         {
-            Subject = new ClaimsIdentity(new Claim[]
+            return Ok(new
             {
-                new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()),
-                new Claim(ClaimTypes.NameIdentifier, doctor.Email),
+                status = "success",
+                message = "Doctor logged in successfully",
+                Token = TokenString,
+            });
+        }
+        catch(Exception e){
+            Console.Error.WriteLine($"Error loggin doctor: {e}");
 
-            }),
-            Expires = DateTime.UtcNow.AddMinutes(30), 
-            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-        };
-
-        var Token = tokenHandler.CreateToken(accessTokenDescriptor);
-        var TokenString = tokenHandler.WriteToken(Token);
-    try 
-    {
-        return Ok(new
-        {
-            status = "success",
-            message = "Doctor logged in successfully",
-            Token = TokenString,
-        });
-    }
-    catch(Exception e)
-     {
-        Console.Error.WriteLine($"Error loggin doctor: {e}");
-
-        return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
-    }
+            return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
+        }
     }
     /// <summary>
     /// Log out sysytem user
@@ -750,205 +750,205 @@ public class DoctorController : ControllerBase
 }
 
 
-[Route("api/[controller]")]
-[ApiController]
-[Produces("application/json")]
-public class DictionaryController : ControllerBase
-{
-    private readonly ApplicationContext _context;
-
-    private readonly ITokenRevocationService _tokenRevocationService;
-
-    public DictionaryController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
+    [Route("api/[controller]")]
+    [ApiController]
+    [Produces("application/json")]
+    public class DictionaryController : ControllerBase
     {
-        _context = context;
-      //  _configuration = configuration;
-        _tokenRevocationService = tokenRevocationService;
-    }
+        private readonly ApplicationContext _context;
 
+        private readonly ITokenRevocationService _tokenRevocationService;
 
-
- /// <summary>
-    /// Get root ICD-10 elements
-    /// </summary>
-    /// 
-
-     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    [HttpGet("icd10/roots")]
-    public  ActionResult < Icd10RecordModel > GetRecords() 
-    {
-         if (_context.Records.Count() == 0)
+        public DictionaryController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
         {
-            JsonReader jsonReader = new JsonReader(_context);
-            jsonReader.AddRecordsToDatabase();
+            _context = context;
+            //  _configuration = configuration;
+            _tokenRevocationService = tokenRevocationService;
         }
 
-        var req = _context.Records.Where(r => r.ID_PARENT == null).ToList();
 
-        if (req.Count== 0) 
+
+        /// <summary>
+        /// Get root ICD-10 elements
+        /// </summary>
+        /// 
+
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [HttpGet("icd10/roots")]
+        public ActionResult<Icd10RecordModel> GetRecords()
         {
-            return BadRequest("Requesrs error");
-        }
+            if (_context.Records.Count() == 0)
+            {
+                JsonReader jsonReader = new JsonReader(_context);
+                jsonReader.AddRecordsToDatabase();
+            }
 
-         try
+            var req = _context.Records.Where(r => r.ID_PARENT == null).ToList();
+
+            if (req.Count == 0)
+            {
+                return BadRequest("Requesrs error");
+            }
+
+            try
             {
                 return Ok(req);
             }
             catch (DbUpdateException ex)
             {
-                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
             }
             catch (Exception ex)
             {
-                
-                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
             }
-       
-    }
 
- /// <summary>
-    /// Search for diagnoses on ICD - 10 dictionary
-    /// </summary>
-    /// 
-
-       [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    [HttpGet("icd10")]
-    public  ActionResult < Icd10SearchModel > GetRecordsList([FromQuery] RevocationFillter revocationFillter) 
-    {
-
-         if (!ModelState.IsValid) 
-        {
-            return BadRequest(new { status = "error", message = "Invalid arguments" });
         }
 
-        if (_context.Records.Count() == 0)
+        /// <summary>
+        /// Search for diagnoses on ICD - 10 dictionary
+        /// </summary>
+        /// 
+
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [HttpGet("icd10")]
+        public ActionResult<Icd10SearchModel> GetRecordsList([FromQuery] RevocationFillter revocationFillter)
         {
-            JsonReader jsonReader = new JsonReader(_context);
-            jsonReader.AddRecordsToDatabase();
-        }
 
-        var req = new List <Icd10RecordModel>();
-        
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(new { status = "error", message = "Invalid arguments" });
+            }
 
-        if (revocationFillter.Request == null)
-        {
-            return BadRequest("Request parameter is required"); 
-        }
-        else if (!string.IsNullOrEmpty(revocationFillter.Request))
-        {
-            string searchTerm = revocationFillter.Request.ToLower();
-            req = _context.Records.Where(r => r.REC_CODE.Contains(searchTerm) ||
-                         r.MKB_CODE.Contains(searchTerm) ||
-                         r.MKB_NAME.Contains(searchTerm)).ToList();
-        }
-        else 
-        {
-            req = _context.Records.ToList(); 
-        }
+            if (_context.Records.Count() == 0)
+            {
+                JsonReader jsonReader = new JsonReader(_context);
+                jsonReader.AddRecordsToDatabase();
+            }
 
-        if (req.Count== 0) 
-        {
-            return BadRequest("Nothing found");
-        }
+            var req = new List<Icd10RecordModel>();
 
-        Icd10SearchModel icd10SearchModel = new Icd10SearchModel(); 
-        icd10SearchModel.Pagination.Count = req.Count();
 
-        int totalPages = (int)Math.Ceiling((double)req.Count() / revocationFillter.Size);
-        //Console.WriteLine(totalPages, revocationFillter.Page, revocationFillter.Size);
+            if (revocationFillter.Request == null)
+            {
+                return BadRequest("Request parameter is required");
+            }
+            else if (!string.IsNullOrEmpty(revocationFillter.Request))
+            {
+                string searchTerm = revocationFillter.Request.ToLower();
+                req = _context.Records.Where(r => r.REC_CODE.Contains(searchTerm) ||
+                             r.MKB_CODE.Contains(searchTerm) ||
+                             r.MKB_NAME.Contains(searchTerm)).ToList();
+            }
+            else
+            {
+                req = _context.Records.ToList();
+            }
 
-        if (revocationFillter.Size <= 0 || revocationFillter.Page <= 0 || revocationFillter.Page > totalPages )
-        {
-            return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
-        }
+            if (req.Count == 0)
+            {
+                return BadRequest("Nothing found");
+            }
 
-        req = req
-        .Skip((revocationFillter.Page - 1) * revocationFillter.Size)
-        .Take(revocationFillter.Size)
-        .ToList();
-    
-        icd10SearchModel.Pagination.Add(revocationFillter.Size,revocationFillter.Page);
-        icd10SearchModel.Add(req);
+            Icd10SearchModel icd10SearchModel = new Icd10SearchModel();
+            icd10SearchModel.Pagination.Count = req.Count();
 
-  
-         try
+            int totalPages = (int)Math.Ceiling((double)req.Count() / revocationFillter.Size);
+            //Console.WriteLine(totalPages, revocationFillter.Page, revocationFillter.Size);
+
+            if (revocationFillter.Size <= 0 || revocationFillter.Page <= 0 || revocationFillter.Page > totalPages)
+            {
+                return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
+            }
+
+            req = req
+            .Skip((revocationFillter.Page - 1) * revocationFillter.Size)
+            .Take(revocationFillter.Size)
+            .ToList();
+
+            icd10SearchModel.Pagination.Add(revocationFillter.Size, revocationFillter.Page);
+            icd10SearchModel.Add(req);
+
+
+            try
             {
                 return Ok(icd10SearchModel);
             }
             catch (DbUpdateException ex)
             {
-                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
             }
             catch (Exception ex)
             {
-                
-                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
             }
-       
-    }
-    /// <summary>
-    /// Get specialities list
-    /// </summary>
-    /// 
-       [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    [HttpGet("speciality")]
-    public  ActionResult < SpecialitiesPagedListModel > GetSpecialitiess([FromQuery]SpecialityFillter specialityFillter) 
-    {
-        if (!ModelState.IsValid) 
-        {
-            return BadRequest(new { status = "error", message = "Invalid arguments" });
+
         }
-
-
-        List < SpecialityModel > req = new List < SpecialityModel > ();
-       
-        if (specialityFillter.Name == null)
+        /// <summary>
+        /// Get specialities list
+        /// </summary>
+        /// 
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [HttpGet("speciality")]
+        public ActionResult<SpecialitiesPagedListModel> GetSpecialitiess([FromQuery] SpecialityFillter specialityFillter)
         {
-            return BadRequest("Request parameter is required"); 
-        }
-        else if (!string.IsNullOrEmpty(specialityFillter.Name))
-        {
-            
-            string searchTerm = specialityFillter.Name;
-            req = _context.Spacialities.Where(r => r.Name.Contains(searchTerm)).ToList();
-        }
-        else 
-        {
-            req = _context.Spacialities.ToList(); 
-        }
-
-         if (req.Count== 0) 
-        {
-            return BadRequest("Nothing found");
-        }
-
-        SpecialitiesPagedListModel specialitiesPagedListModel = new SpecialitiesPagedListModel ();
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(new { status = "error", message = "Invalid arguments" });
+            }
 
 
-        if (specialityFillter.Size <= 0 || specialityFillter.Page <= 0 || specialityFillter.Page > 1.0 *(1.0 * (req.Count() + specialityFillter.Size -1 ) / specialityFillter.Size) ) 
-        {
-            return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
-        }
-        specialitiesPagedListModel.Pagination.AddCount(req.Count);
+            List<SpecialityModel> req = new List<SpecialityModel>();
 
-        req = req
-        .Skip((specialityFillter.Page - 1) * specialityFillter.Size)
-        .Take(specialityFillter.Size)
-        .ToList();
+            if (specialityFillter.Name == null)
+            {
+                return BadRequest("Request parameter is required");
+            }
+            else if (!string.IsNullOrEmpty(specialityFillter.Name))
+            {
 
-         
+                string searchTerm = specialityFillter.Name;
+                req = _context.Spacialities.Where(r => r.Name.Contains(searchTerm)).ToList();
+            }
+            else
+            {
+                req = _context.Spacialities.ToList();
+            }
 
-        specialitiesPagedListModel.Add(req) ;
-        specialitiesPagedListModel.Pagination.Add(specialityFillter.Size, specialityFillter.Page );
+            if (req.Count == 0)
+            {
+                return BadRequest("Nothing found");
+            }
+
+            SpecialitiesPagedListModel specialitiesPagedListModel = new SpecialitiesPagedListModel();
+
+
+            if (specialityFillter.Size <= 0 || specialityFillter.Page <= 0 || specialityFillter.Page > 1.0 * (1.0 * (req.Count() + specialityFillter.Size - 1) / specialityFillter.Size))
+            {
+                return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
+            }
+            specialitiesPagedListModel.Pagination.AddCount(req.Count);
+
+            req = req
+            .Skip((specialityFillter.Page - 1) * specialityFillter.Size)
+            .Take(specialityFillter.Size)
+            .ToList();
+
+
+
+            specialitiesPagedListModel.Add(req);
+            specialitiesPagedListModel.Pagination.Add(specialityFillter.Size, specialityFillter.Page);
 
             try
             {
@@ -956,16 +956,17 @@ public class DictionaryController : ControllerBase
             }
             catch (DbUpdateException ex)
             {
-                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
             }
             catch (Exception ex)
             {
-                
-                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
+
+                return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
             }
-       
+
+        }
     }
-}
+
 [Route("api/[controller]")]
 [ApiController]
 [Produces("application/json")]
