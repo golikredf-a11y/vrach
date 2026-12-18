@@ -451,13 +451,6 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel model)
 
 
 
-
-//                         ДОКТОР
-
-
-
-
-
 [Route("api/[controller]")]
 [ApiController]
 [Produces("application/json")]
@@ -470,7 +463,6 @@ public class DoctorController : ControllerBase
     public DoctorController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
     {
         _context = context;
-      //  _configuration = configuration;
         _tokenRevocationService = tokenRevocationService;
     }
 
@@ -1087,7 +1079,7 @@ var inspectionModel = await _context.Inspections
 
 
         /// <summary>
-    /// Get ,edical inspection chain in root inspection
+    /// Get the chain of medical inspections starting from the root inspection
     /// 
 
         [ProducesResponseType(StatusCodes.Status200OK)]

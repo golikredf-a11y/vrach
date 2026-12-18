@@ -69,12 +69,7 @@ public class JsonReader
     {
         return GetList().Where(r => string.IsNullOrEmpty(r.ID_PARENT)).ToList();
     }
-
-    // public static Icd10RecordModel FindRecordById(int id)
-    // {
-    //     List<Icd10RecordModel> records = GetList();
-    //     return records.FirstOrDefault(r => r.Id == id); 
-    // }
+    
     private readonly ApplicationContext _context; 
 
     public JsonReader(ApplicationContext context)
