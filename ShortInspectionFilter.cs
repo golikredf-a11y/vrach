@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-public class ShortInspFilter 
+public class ShortInspectionFilter 
 {
     [Required]
     public Guid Id {get;set;}

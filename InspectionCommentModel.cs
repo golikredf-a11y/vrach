@@ -17,12 +17,12 @@ public class InspectionCommentModel {
 
     public DateTime ModifyTime {get;set;}
 
-    public void Add (InspectionCommentCreateModel insp, DoctorModel doctor) 
+    public void Add (InspectionCommentCreateModel inspection, DoctorModel doctor) 
     {
         Id = Guid.NewGuid();
         CreateTime = DateTime.UtcNow;
         //ParentId = ;
-        Content = insp.Content;
+        Content = inspection.Content;
         Author = doctor;
         ModifyTime = DateTime.UtcNow;
 

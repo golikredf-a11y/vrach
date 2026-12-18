@@ -778,16 +778,16 @@ public class DoctorController : ControllerBase
                 jsonReader.AddRecordsToDatabase();
             }
 
-            var req = _context.Records.Where(r => r.ID_PARENT == null).ToList();
+            var rootRecords = _context.Records.Where(r => r.ID_PARENT == null).ToList();
 
-            if (req.Count == 0)
+            if (rootRecords.Count == 0)
             {
                 return BadRequest("Requesrs error");
             }
 
             try
             {
-                return Ok(req);
+                return Ok(rootRecords);
             }
             catch (DbUpdateException ex)
             {
