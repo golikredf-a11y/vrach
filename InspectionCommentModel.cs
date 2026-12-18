@@ -27,9 +27,6 @@ public class InspectionCommentModel {
         ModifyTime = DateTime.UtcNow;
 
     }
-    public void AddParent () 
-    {
-
-    }
+   
 
 }
