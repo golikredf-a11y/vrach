@@ -49,7 +49,7 @@ public class PatientsController : ControllerBase
 [ProducesResponseType(StatusCodes.Status500InternalServerError)]
 [Authorize] 
 
-public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
+public async Task<IActionResult> CreatePatient(PatientCreateModel model)
 {
 
     if (!User.Identity.IsAuthenticated)
@@ -57,18 +57,18 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         return Unauthorized(new { status = "error", message = "Unauthorized access" });
     }
 
-    if (patientC == null)
+    if (model == null)
     {
         return BadRequest(new { status = "error", message = "Patient data cannot be null" });
     }
 
-    if (string.IsNullOrWhiteSpace(patientC.Name) )
+    if (string.IsNullOrWhiteSpace(model.Name) )
     {
         return BadRequest(new { status = "error", message = "Invalid arguments: Name and Birthday are required" });
     }
 
     PatientModel patient = new PatientModel();
-    patient.Add(patientC.Name, patientC.Birthday, patientC.Gender);
+    patient.Add(model.Name, model.Birthday, model.Gender);
 
     try
     {
@@ -124,65 +124,65 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
 
         var doctorId = Guid.Parse(doctorIdClaim.Value);
 
-        List <PatientModelWithInsp>  PatirntsWithI = new List<PatientModelWithInsp>() ;
+        var  patientsWithInspections = new List<PatientModelWithInsp>() ;
 
         if (filterParameters.OnlyMine && filterParameters.ScheduledVisits) 
         {
-            PatirntsWithI = _patientService.GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
+            patientsWithInspections = _patientService.GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
         } 
         
         else if (filterParameters.OnlyMine) 
         {
-            PatirntsWithI = _patientService.GetPatientsWithDoctor(patients.Patients, doctorId, filterParameters.Conclusions);
+            patientsWithInspections = _patientService.GetPatientsWithDoctor(patients.Patients, doctorId, filterParameters.Conclusions);
         } 
 
         else if (filterParameters.ScheduledVisits) 
         {
-            PatirntsWithI = _patientService.GetPatientsWithNewtVisit(patients.Patients, filterParameters.Conclusions);
+            patientsWithInspections = _patientService.GetPatientsWithNewtVisit(patients.Patients, filterParameters.Conclusions);
         } 
-        Console.WriteLine(PatirntsWithI.Count());
+        Console.WriteLine(patientsWithInspections.Count());
 
     switch (filterParameters.Sorting)
     {
         case PatientSorting.NameAsc:
-            PatirntsWithI= PatirntsWithI.OrderBy(p => p.Name).ToList();
+            patientsWithInspections= patientsWithInspections.OrderBy(p => p.Name).ToList();
             break;
         case PatientSorting.NameDesc:
-            PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.Name).ToList();
+            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.Name).ToList();
             break;
         case PatientSorting.CreateAsc:
-            PatirntsWithI = PatirntsWithI.OrderBy(p => p.CreateTime).ToList();
+            patientsWithInspections = patientsWithInspections.OrderBy(p => p.CreateTime).ToList();
             break;
         case PatientSorting.CreateDesc:
-            PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.CreateTime).ToList();
+            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.CreateTime).ToList();
             break;
         case PatientSorting.InspectionAsc:
-            PatirntsWithI = PatirntsWithI.OrderBy(p => p.Date).ToList();
+            patientsWithInspections = patientsWithInspections.OrderBy(p => p.Date).ToList();
             break;
         case PatientSorting.InspectionDesc:
-            PatirntsWithI = PatirntsWithI.OrderByDescending(p => p.Date).ToList();
+            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.Date).ToList();
             break;
         default:
             break;
     }
 
-    if (filterParameters.Size <= 0 || filterParameters.Page <= 0 || filterParameters.Page > 1.0 *(1.0 * (PatirntsWithI.Count() + filterParameters.Size -1 ) / filterParameters.Size) ) 
+    if (filterParameters.Size <= 0 || filterParameters.Page <= 0 || filterParameters.Page > 1.0 *(1.0 * (patientsWithInspections.Count() + filterParameters.Size -1 ) / filterParameters.Size) ) 
     {
             return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
     }
 
 
     
-    PatientPagedListModel patientPagedListModelN = new PatientPagedListModel();
-    patientPagedListModelN.Pagination.AddCount(PatirntsWithI.Count());
+    var result = new PatientPagedListModel();
+    result.Pagination.AddCount(patientsWithInspections.Count());
 
-     PatirntsWithI = PatirntsWithI.Skip((filterParameters.Page - 1) * filterParameters.Size)
+     patientsWithInspections = patientsWithInspections.Skip((filterParameters.Page - 1) * filterParameters.Size)
         .Take(filterParameters.Size)
         .ToList();
 
-    foreach (var patient in PatirntsWithI)
+    foreach (var patient in patientsWithInspections)
     {
-        patientPagedListModelN.Patients.Add(new PatientModel 
+        result.Patients.Add(new PatientModel 
     {
         Id = patient.Id,
         Name = patient.Name,
@@ -191,7 +191,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
         Birthday = patient.Birthday,
     });
     }
-    patientPagedListModelN.Pagination.Add(filterParameters.Size , filterParameters.Page);
+    result.Pagination.Add(filterParameters.Size , filterParameters.Page);
     
     
    
@@ -218,7 +218,7 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel patientC)
          [Authorize] 
 
 
-   public async Task<ActionResult<Guid>> AddInsp(Guid id, [FromBody] InspectionCreateModel inspection)
+   public async Task<ActionResult<Guid>> CreateInspection(Guid id, [FromBody] InspectionCreateModel inspection)
 {
 
     var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id);
