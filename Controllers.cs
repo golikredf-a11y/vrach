@@ -89,6 +89,109 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel model)
 }
 
 
+private Guid? GetDoctorIdFromToken()
+{
+    var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+    if (doctorIdClaim == null)
+    {
+        return null;
+    }
+    
+    return Guid.Parse(doctorIdClaim.Value);
+}
+
+private List<PatientModelWithInsp> GetFilteredPatients(PatientPagedListModel patients, Guid doctorId, PatientFilterParameters filterParameters)
+{
+    var  patientsWithInspections = new List<PatientModelWithInsp>();
+    if (filterParameters.OnlyMine && filterParameters.ScheduledVisits) 
+    {
+        patientsWithInspections = _patientService.
+                
+                
+                
+            GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
+    } 
+    else if (filterParameters.OnlyMine) 
+    {
+        patientsWithInspections = _patientService.GetPatientsWithDoctor(patients.Patients, doctorId, filterParameters.Conclusions);
+    } 
+
+    else if (filterParameters.ScheduledVisits) 
+    {
+        patientsWithInspections = _patientService.GetPatientsWithNewtVisit(patients.Patients, filterParameters.Conclusions);
+    } 
+    Console.WriteLine(patientsWithInspections.Count());
+    
+    return patientsWithInspections;
+}
+
+private List<PatientModelWithInsp> SortPatients(List<PatientModelWithInsp> patientsWithInspections, PatientSorting sorting)
+{
+    switch (sorting)
+    {
+        case PatientSorting.NameAsc:
+            patientsWithInspections = patientsWithInspections.OrderBy(p => p.Name).ToList();
+            break;
+
+        case PatientSorting.NameDesc:
+            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.Name).ToList();
+            break;
+
+        case PatientSorting.CreateAsc:
+            patientsWithInspections = patientsWithInspections.OrderBy(p => p.CreateTime).ToList();
+            break;
+
+        case PatientSorting.CreateDesc:
+            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.CreateTime).ToList();
+            break;
+
+        case PatientSorting.InspectionAsc:
+            patientsWithInspections = patientsWithInspections.OrderBy(p => p.Date).ToList();
+            break;
+
+        case PatientSorting.InspectionDesc:
+            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.Date).ToList();
+            break;
+
+        default:
+            break;
+    }
+
+    return patientsWithInspections;
+}
+
+private bool IsPaginationValid(List<PatientModelWithInsp> patientsWithInspections, PatientFilterParameters filterParameters)
+{
+    return !(filterParameters.Size <= 0 || filterParameters.Page <= 0 || filterParameters.Page > 1.0 * (1.0 * (patientsWithInspections.Count() + filterParameters.Size - 1) / filterParameters.Size));
+}
+
+private PatientPagedListModel CreatePatientsPagedList(List<PatientModelWithInsp> patientsWithInspections, PatientFilterParameters filterParameters)
+{
+    var result = new PatientPagedListModel();
+
+    result.Pagination.AddCount(patientsWithInspections.Count());
+
+    patientsWithInspections = patientsWithInspections
+        .Skip((filterParameters.Page - 1) * filterParameters.Size)
+        .Take(filterParameters.Size)
+        .ToList();
+
+    foreach (var patient in patientsWithInspections)
+    {
+        result.Patients.Add(new PatientModel
+        {
+            Id = patient.Id,
+            Name = patient.Name,
+            CreateTime = patient.CreateTime,
+            Gender = patient.Gender,
+            Birthday = patient.Birthday,
+        });
+    }
+
+    result.Pagination.Add(filterParameters.Size, filterParameters.Page);
+
+    return result;
+}
 
 /// <summary>
 /// Get patients list
@@ -101,118 +204,56 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel model)
 [ProducesResponseType(StatusCodes.Status400BadRequest)]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    [HttpGet]
-    [Authorize] 
+[HttpGet]
+[Authorize]
 
-    public  ActionResult <List<PatientPagedListModel > > GetPatients([FromQuery] PatientFilterParameters filterParameters)
+public ActionResult<List<PatientPagedListModel>> GetPatients([FromQuery] PatientFilterParameters filterParameters)
+{
+
+
+    var patients = new PatientPagedListModel();
+
+    if (!string.IsNullOrEmpty(filterParameters.Name))
     {
-        
-
-        var patients = new PatientPagedListModel();
-        
-        if (!string.IsNullOrEmpty(filterParameters.Name))   
-        {
-            patients = _patientService.GetPatientsWithName(filterParameters);
-        }
-        
-        var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
-            
-        if (doctorIdClaim == null)
-        {
-            return BadRequest(new { message = "Invalid doctor" });
-        }
-
-        var doctorId = Guid.Parse(doctorIdClaim.Value);
-
-        var  patientsWithInspections = new List<PatientModelWithInsp>() ;
-
-        if (filterParameters.OnlyMine && filterParameters.ScheduledVisits) 
-        {
-            patientsWithInspections = _patientService.
-                
-                
-                
-                GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
-        } 
-        
-        else if (filterParameters.OnlyMine) 
-        {
-            patientsWithInspections = _patientService.GetPatientsWithDoctor(patients.Patients, doctorId, filterParameters.Conclusions);
-        } 
-
-        else if (filterParameters.ScheduledVisits) 
-        {
-            patientsWithInspections = _patientService.GetPatientsWithNewtVisit(patients.Patients, filterParameters.Conclusions);
-        } 
-        Console.WriteLine(patientsWithInspections.Count());
-
-    switch (filterParameters.Sorting)
-    {
-        case PatientSorting.NameAsc:
-            patientsWithInspections= patientsWithInspections.OrderBy(p => p.Name).ToList();
-            break;
-        case PatientSorting.NameDesc:
-            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.Name).ToList();
-            break;
-        case PatientSorting.CreateAsc:
-            patientsWithInspections = patientsWithInspections.OrderBy(p => p.CreateTime).ToList();
-            break;
-        case PatientSorting.CreateDesc:
-            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.CreateTime).ToList();
-            break;
-        case PatientSorting.InspectionAsc:
-            patientsWithInspections = patientsWithInspections.OrderBy(p => p.Date).ToList();
-            break;
-        case PatientSorting.InspectionDesc:
-            patientsWithInspections = patientsWithInspections.OrderByDescending(p => p.Date).ToList();
-            break;
-        default:
-            break;
+        patients = _patientService.GetPatientsWithName(filterParameters);
     }
 
-    if (filterParameters.Size <= 0 || filterParameters.Page <= 0 || filterParameters.Page > 1.0 *(1.0 * (patientsWithInspections.Count() + filterParameters.Size -1 ) / filterParameters.Size) ) 
+    var doctorId = GetDoctorIdFromToken();
+
+    if (doctorId == null)
     {
-            return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
+        return BadRequest(new { message = "Invalid doctor" });
     }
 
 
-    
-    var result = new PatientPagedListModel();
-    result.Pagination.AddCount(patientsWithInspections.Count());
+    var patientsWithInspections = GetFilteredPatients(patients, doctorId, filterParameters);
+    Console.WriteLine(patientsWithInspections.Count());
 
-     patientsWithInspections = patientsWithInspections.Skip((filterParameters.Page - 1) * filterParameters.Size)
-        .Take(filterParameters.Size)
-        .ToList();
 
-    foreach (var patient in patientsWithInspections)
+    patientsWithInspections = SortPatients(patientsWithInspections, filterParameters.Sorting);
+
+    if (!IsPaginationValid(patientsWithInspections, filterParameters))
     {
-        result.Patients.Add(new PatientModel 
-    {
-        Id = patient.Id,
-        Name = patient.Name,
-        CreateTime = patient.CreateTime,
-        Gender = patient.Gender,
-        Birthday = patient.Birthday,
-    });
+        return BadRequest(new { status = "error", message = "Invalid arguments" });
     }
-    result.Pagination.Add(filterParameters.Size , filterParameters.Page);
-    
-    
-   
-   
+
+    var result = CreatePatientsPagedList(patientsWithInspections, filterParameters);
     try
     {
         return Ok(patients);
     }
-    catch (Exception ex) 
-        {
-            return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message }); 
-        }
+    catch (Exception e)
+    {
+        return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message });
     }
 
-    
 
-    private async Task<(PatientModel? Patient, DoctorModel? Doctor, string? ErrorMessage)> GetPatientAndDoctor(Guid id)
+
+}
+
+
+
+private async Task<(PatientModel? Patient, DoctorModel? Doctor, string? ErrorMessage)> GetPatientAndDoctor(Guid id)
     {
         var patient = await _context.Patients
             .FirstOrDefaultAsync(d => d.Id == id);
