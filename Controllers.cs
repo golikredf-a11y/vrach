@@ -128,7 +128,11 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel model)
 
         if (filterParameters.OnlyMine && filterParameters.ScheduledVisits) 
         {
-            patientsWithInspections = _patientService.GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
+            patientsWithInspections = _patientService.
+                
+                
+                
+                GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
         } 
         
         else if (filterParameters.OnlyMine) 
@@ -206,6 +210,158 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel model)
         }
     }
 
+    
+
+    private async Task<(PatientModel? Patient, DoctorModel? Doctor, string? ErrorMessage)> GetPatientAndDoctor(Guid id)
+    {
+        var patient = await _context.Patients
+            .FirstOrDefaultAsync(d => d.Id == id);
+
+        if (patient == null)
+            return (null, null, "Invalid Patient");
+
+        var doctorIdClaim =
+            HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
+
+        if (doctorIdClaim == null)
+            return (null, null, "Invalid token");
+
+        var doctorId = Guid.Parse(doctorIdClaim.Value);
+
+        var doctor = await _context.Doctors.FindAsync(doctorId);
+
+        if (doctor == null)
+            return (null, null, "Invalid Doctor");
+
+        return (patient, doctor, null);
+    }
+
+    private InspectionModel CreateInspectionModel(InspectionCreateModel inspection, DoctorModel doctor, PatientModel patient)
+    {
+        var patientModel = patient;
+        var doctorModel = doctor;
+
+        InspectionModel inspectionModel = new InspectionModel();
+
+        inspectionModel.Add(inspection.Date, inspection.Anamnesis, inspection.Complaints, inspection.Treatment, inspection.Conclusion, inspection.NextVisitTime, inspection.DeathDate, doctorModel, patientModel);
+        Console.WriteLine(inspectionModel.Doctor.Id);
+        
+        return inspectionModel;
+    }
+
+    private async Task<string?> SetPreviosInspection(InspectionCreateModel inspection, InspectionModel inspectionModel)
+    {
+        var previousInspection = await _context.Inspections.Include(i => i.Diagnoses)
+            .Include(i => i.Patient)  
+            .Include(i => i.Doctor)
+            .Include(i => i.Consultations)
+            .FirstOrDefaultAsync(i => i.Id == inspection.PreviousInspectionId);
+
+        if (previousInspection != null)
+        {
+            if (previousInspection.BaseInspectionId == null)
+            {
+                inspectionModel.AddId(
+                    inspectionModel.PreviousInspectionId);
+            }
+            else
+            {
+                inspectionModel.AddId(
+                    previousInspection.BaseInspectionId);
+            }
+
+            inspectionModel.AddPrevious(
+                inspectionModel.PreviousInspectionId);
+        }
+        else if (previousInspection == null && !String.IsNullOrEmpty(inspectionModel.PreviousInspectionId.ToString()))
+        {
+            return "Invalid PreviousInspectionId";
+        }
+
+        return null;
+    }
+
+    private async Task<string?> AddDiagnosesToInspection(InspectionCreateModel inspection, InspectionModel inspectionModel)
+    {
+        foreach (var diagnosis in inspection.Diagnoses)
+        {
+        
+            var icdRecord = await _context.Records.FindAsync(diagnosis.icdDiagnosisId);
+        
+            if (icdRecord == null)
+            {
+            
+                return  $"Invalid icdDiagnosisId {diagnosis.icdDiagnosisId}";
+            
+            }
+            DiagnosisModel diagnosisModel = new DiagnosisModel();
+        
+            diagnosisModel.Add(icdRecord, diagnosis);
+            _context.Diagnoses.Add(diagnosisModel);
+        
+            inspectionModel.Diagnoses.Add(diagnosisModel);
+        
+        }
+        return null;
+    }
+    
+    private async Task<string?> AddConsultationsToInspection(InspectionCreateModel inspection, InspectionModel inspectionModel, DoctorModel doctor)
+    {
+        foreach (var consultation in inspection.Consultations)
+        {
+            var speciality = await _context.Spacialities.FindAsync(consultation.SpecialityId);
+
+            if (speciality == null)
+            {
+                return "Speciality invalid";
+            }
+
+            var inspectionCommentModel = new InspectionCommentModel();
+            inspectionCommentModel.Add(consultation.Comment, doctor);
+
+            CommentModel commentModel = new CommentModel();
+            commentModel.Add(inspectionCommentModel);
+
+            _context.Comments.Add(commentModel);
+
+            var inspectionConsultationModel = new InspectionConsultationModel();
+
+            inspectionConsultationModel.Add(speciality, inspectionModel.Id, inspectionCommentModel);
+
+            inspectionConsultationModel.AddComments();
+
+            inspectionModel.Consultations.Add(inspectionConsultationModel);
+
+            ConsultationModel consultationModel = new ConsultationModel();
+
+            consultationModel.Add(inspectionConsultationModel);
+            consultationModel.Comments.Add(commentModel);
+
+            _context.Consultations.Add(consultationModel);
+        }
+
+        return null;
+    }
+    
+    private async Task<ActionResult<Guid>> SaveInspection(InspectionModel inspectionModel)
+    {
+        try
+        {
+            await _context.Inspections.AddAsync(inspectionModel);
+            await _context.SaveChangesAsync();
+
+            return Ok(inspectionModel.Id);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new ResponseModel
+            {
+                Status = "error",
+                Message = ex.Message
+            });
+        }
+    }
+
     /// <summary>
     /// Create inspection for specifed patient
     /// </summary>
@@ -215,129 +371,36 @@ public async Task<IActionResult> CreatePatient(PatientCreateModel model)
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
 
     [HttpPost("{id}/inspections")]
-         [Authorize] 
-
-
+    [Authorize]
    public async Task<ActionResult<Guid>> CreateInspection(Guid id, [FromBody] InspectionCreateModel inspection)
-{
+   {
 
-    var patient = await _context.Patients.FirstOrDefaultAsync(d => d.Id == id);
-
-    if (patient == null)
-    {
-        return BadRequest(new { message = "Invalid Patient" });
-    }
-
-    var doctorIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier);
-    if (doctorIdClaim == null)
-    {
-        return BadRequest(new { message = "Invalid token" });
-    }
-
-    var doctorId = Guid.Parse(doctorIdClaim.Value);
-    var doctor = await _context.Doctors.FindAsync(doctorId);
-
-    if (doctor == null)
-    {
-        return BadRequest(new { message = "Invalid Doctor" });
-    }
-
-    var patientModel = patient;
-    var doctormodel = doctor;
-
-    InspectionModel inspectionModel = new InspectionModel();
-    inspectionModel.Add(
-        inspection.Date,
-        inspection.Anamnesis,
-        inspection.Complaints,
-        inspection.Treatment,
-        inspection.Conclusion,
-        inspection.NextVisitTime,
-        inspection.DeathDate,
-        doctormodel,
-        patientModel
-    );
-        Console.WriteLine(inspectionModel.Doctor.Id);
-
-    var previousInspection = await _context.Inspections
-    .Include(i => i.Diagnoses) 
-        .Include(i => i.Patient)    
-        .Include(i => i.Doctor)     
-        .Include(i => i.Consultations)
-    
-        .FirstOrDefaultAsync(i => i.Id == inspection.PreviousInspectionId);
-
-
-    if (previousInspection != null)
-    {
-        if  (previousInspection.BaseInspectionId == null) 
-        {
-            inspectionModel.AddId(inspectionModel.PreviousInspectionId);
-        }
-        else inspectionModel.AddId(previousInspection.BaseInspectionId);
-
-        inspectionModel.AddPrevious(inspectionModel.PreviousInspectionId);
-
+       var (patient, doctor, errorMessage) = await GetPatientAndDoctor(id);
        
-    }
-
-     else if (previousInspection == null && !String.IsNullOrEmpty(inspectionModel.PreviousInspectionId.ToString())) 
-     {
-        return BadRequest(new { message = "Invalid PreviousInspectionId" });
-     }
-
-    foreach (var diagnosis in inspection.Diagnoses)
-    {
-        var icdRecord = await _context.Records.FindAsync(diagnosis.icdDiagnosisId);
-        
-        if (icdRecord == null)
-        {
-            return BadRequest(new { message = $"Invalid icdDiagnosisId {diagnosis.icdDiagnosisId}" });
-        }
-        DiagnosisModel diagnosisModel = new DiagnosisModel();
-        diagnosisModel.Add(icdRecord, diagnosis);
-        _context.Diagnoses.Add(diagnosisModel);
-        inspectionModel.Diagnoses.Add(diagnosisModel);
-    }
-
-    foreach (var consultation in inspection.Consultations)
-    {
-        var speciality = await _context.Spacialities.FindAsync(consultation.SpecialityId);
-        
-        if (speciality == null)
-        {
-            return BadRequest(new { message = "Speciality invalid" });
-        }
-
-        var inspectionCommentModel = new InspectionCommentModel();
-        inspectionCommentModel.Add(consultation.Comment, doctor);
-
-        CommentModel commentModel = new CommentModel();
-        commentModel.Add(inspectionCommentModel);
-        _context.Comments.Add(commentModel);
-
-        var inspectionConsultationModel = new InspectionConsultationModel();
-        inspectionConsultationModel.Add(speciality, inspectionModel.Id, inspectionCommentModel);
-        inspectionConsultationModel.AddComments();
-        inspectionModel.Consultations.Add(inspectionConsultationModel);
-
-        ConsultationModel consultationModel = new ConsultationModel();
-        consultationModel.Add(inspectionConsultationModel);
-        consultationModel.Comments.Add(commentModel);
-
-        _context.Consultations.Add(consultationModel) ;
-    }
-
-    try
-    {
-        await _context.Inspections.AddAsync(inspectionModel);
-        await _context.SaveChangesAsync();
-        return Ok(inspectionModel.Id);
-    }
-    catch (Exception ex)
-    {
-        return StatusCode(500, new ResponseModel { Status = "error", Message = ex.Message });
-    }
+       if (patient == null)
+           return BadRequest(new { errorMessage });
+       if (doctor == null)
+           return BadRequest(new { errorMessage });
+       
+       var inspectionModel = CreateInspectionModel(inspection, doctor, patient);
+       
+       var previosInspectionError = await SetPreviosInspection(inspection, inspectionModel);
+       
+       if (previosInspectionError != null)
+           return BadRequest(new {message = previosInspectionError });
+       
+       var diagnosisError = await AddDiagnosesToInspection(inspection, inspectionModel);
+       
+       if (diagnosisError != null)
+           return BadRequest(new {message = diagnosisError});
+       
+       var consultationError = await AddConsultationsToInspection(inspection, inspectionModel, doctor);
+       
+       if (consultationError != null)
+           return BadRequest(new {message = consultationError});
+       
+       return await SaveInspection(inspectionModel);
+       
 
     }
 
