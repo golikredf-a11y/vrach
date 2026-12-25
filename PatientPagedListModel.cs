@@ -41,156 +41,157 @@ public class PatientService
 
     public PatientPagedListModel GetPatientsWithName(PatientFilterParameters filterParameters)
     {
-    var model = new PatientPagedListModel
-    {
-        Patients = _context.Patients
-            .Where(p => p.Name.Contains(filterParameters.Name)) 
-            .ToList()
-    };
-
-    return model;
-    }
-
-   public List <PatientModelWithInspection> GetPatientsWithDoctor(List<PatientModel> patients, Guid Id, List<Conclusion?> Conclusions)
-{
-    var Inspections = _context.Inspections.ToList();
-    List<PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
-    
-    foreach (InspectionModel inspection in Inspections)
-    {
-        foreach (PatientModel patient in patients)
+        var model = new PatientPagedListModel
         {
-            if (patient.Id == inspection.Patient.Id && inspection.Doctor.Id == Id)
-            {
-                if (Conclusions == null)
-                {
-                    PatientsNew.Add(new PatientModelWithInspection
-                    {
-                        Id = patient.Id,
-                        Name = patient.Name, 
-                        Date = inspection.Date ,
-                        CreateTime = patient.CreateTime,
-                        Gender = patient.Gender,
-                        Birthday = patient.Birthday
-                    });                }
-                else
-                {
-                    foreach (Conclusion? conc in Conclusions)
-                    {
-                        if (inspection.Conclusion == conc)
-                        {
-                        PatientsNew.Add(new PatientModelWithInspection
-                        {
-                        Id = patient.Id,
-                        Name = patient.Name, 
-                        Date = inspection.Date ,
-                        CreateTime = patient.CreateTime,
-                        Gender = patient.Gender,
-                        Birthday = patient.Birthday
-                        });   
-                    }
-                    }
-                }
-            }
-        }
+            Patients = _context.Patients
+                .Where(p => p.Name.Contains(filterParameters.Name))
+                .ToList()
+        };
+
+        return model;
     }
 
-
-    return PatientsNew;
-}
-
-    public List <PatientModelWithInspection> GetPatientsWithNewtVisit(List <PatientModel> patients, List <Conclusion?> Conclusions)
+    public List<PatientModelWithInspection> GetPatientsWithDoctor(List<PatientModel> patients, Guid Id,
+        List<Conclusion?> Conclusions)
     {
         var Inspections = _context.Inspections.ToList();
-        List <PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
-        
-       foreach (InspectionModel inspection in Inspections) 
-       {
-            foreach (PatientModel patient in patients) 
+        List<PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
+
+        foreach (InspectionModel inspection in Inspections)
+        {
+            foreach (PatientModel patient in patients)
             {
-                
-                if (patient.Id == inspection.Patient.Id && inspection.Date > DateTime.Now ) 
+                if (patient.Id == inspection.Patient.Id && inspection.Doctor.Id == Id)
                 {
-                    if (Conclusions == null) 
+                    if (Conclusions == null)
                     {
                         PatientsNew.Add(new PatientModelWithInspection
                         {
                             Id = patient.Id,
-                            Name = patient.Name, 
-                            Date = inspection.Date ,
+                            Name = patient.Name,
+                            Date = inspection.Date,
                             CreateTime = patient.CreateTime,
                             Gender = patient.Gender,
                             Birthday = patient.Birthday
-                        });                       }
-                    else 
-                    {
-                    foreach (Conclusion? conc in Conclusions ) 
-                    {
-                        if (inspection.Conclusion == conc)
-                        {
-                            PatientsNew.Add(new PatientModelWithInspection
-                        {
-                            Id = patient.Id,
-                            Name = patient.Name, 
-                            Date = inspection.Date ,
-                            CreateTime = patient.CreateTime,
-                            Gender = patient.Gender,
-                            Birthday = patient.Birthday
-                        });                           }
+                        });
                     }
-                    }
-                }
-            }
-       }
-
-    return PatientsNew;
-    }
-
-    public  List <PatientModelWithInspection> GetPatientsWithDoctorAndNewVisit(List <PatientModel> patients, Guid Id, List <Conclusion?>  Conclusions)
-    {
-        
-        var Inspections = _context.Inspections.ToList();
-        List <PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
-
-       foreach (InspectionModel inspection in Inspections) 
-       {
-            foreach (PatientModel patient in patients) 
-            {
-                
-                if (patient.Id == inspection.Patient.Id && inspection.Doctor.Id == Id  && inspection.Date > DateTime.Now) 
-                {
-                    if (Conclusions == null) 
+                    else
                     {
-                        PatientsNew.Add(new PatientModelWithInspection
+                        foreach (Conclusion? conc in Conclusions)
                         {
-                            Id = patient.Id,
-                            Name = patient.Name, 
-                            Date = inspection.Date ,
-                            CreateTime = patient.CreateTime,
-                            Gender = patient.Gender,
-                            Birthday = patient.Birthday
-                        });                               }
-
-                    foreach (Conclusion? conc in Conclusions ) 
-                    {
-                        if (inspection.Conclusion == conc)
-                        {
-                        PatientsNew.Add(new PatientModelWithInspection
-                        {
-                            Id = patient.Id,
-                            Name = patient.Name, 
-                            Date = inspection.Date ,
-                            CreateTime = patient.CreateTime,
-                            Gender = patient.Gender,
-                            Birthday = patient.Birthday
-                        });                                   }
+                            if (inspection.Conclusion == conc)
+                            {
+                                PatientsNew.Add(new PatientModelWithInspection
+                                {
+                                    Id = patient.Id,
+                                    Name = patient.Name,
+                                    Date = inspection.Date,
+                                    CreateTime = patient.CreateTime,
+                                    Gender = patient.Gender,
+                                    Birthday = patient.Birthday
+                                });
+                            }
+                        }
                     }
                 }
             }
         }
 
-    return PatientsNew;
 
+        return PatientsNew;
     }
-    
+
+    public List<PatientModelWithInspection> GetPatientsWithNewtVisit(List<PatientModel> patients,
+        List<Conclusion?> Conclusions)
+    {
+        var Inspections = _context.Inspections.ToList();
+        List<PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
+
+        foreach (InspectionModel inspection in Inspections)
+        {
+            foreach (PatientModel patient in patients)
+            {
+
+                if (patient.Id == inspection.Patient.Id && inspection.Date > DateTime.Now)
+                {
+                    if (Conclusions == null)
+                    {
+                        PatientsNew.Add(new PatientModelWithInspection
+                        {
+                            Id = patient.Id,
+                            Name = patient.Name,
+                            Date = inspection.Date,
+                            CreateTime = patient.CreateTime,
+                            Gender = patient.Gender,
+                            Birthday = patient.Birthday
+                        });
+                    }
+                    else
+                    {
+                        foreach (Conclusion? conc in Conclusions)
+                        {
+                            if (inspection.Conclusion == conc)
+                            {
+                                PatientsNew.Add(new PatientModelWithInspection
+                                {
+                                    Id = patient.Id,
+                                    Name = patient.Name,
+                                    Date = inspection.Date,
+                                    CreateTime = patient.CreateTime,
+                                    Gender = patient.Gender,
+                                    Birthday = patient.Birthday
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return PatientsNew;
+    }
+
+    private PatientModelWithInspection CreatePatientWithInspection(PatientModel patient, InspectionModel inspection)
+    {
+        return new PatientModelWithInspection
+        {
+            Id = patient.Id,
+            Name = patient.Name,
+            Date = inspection.Date,
+            CreateTime = patient.CreateTime,
+            Gender = patient.Gender,
+            Birthday = patient.Birthday
+        };
+    }
+
+    private bool IsMatchConclusion(InspectionModel inspection, List<Conclusion?> conclusions)
+    {
+        return conclusions == null || conclusions.Contains(inspection.Conclusion);
+    }
+
+    public List<PatientModelWithInspection> GetPatientsWithDoctorAndNewVisit(List<PatientModel> patients, Guid Id,
+        List<Conclusion?> Conclusions)
+    {
+
+        var Inspections = _context.Inspections.ToList();
+        List<PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
+
+        foreach (InspectionModel inspection in Inspections)
+        {
+            foreach (PatientModel patient in patients)
+            {
+
+                if (patient.Id != inspection.Patient.Id || inspection.Doctor.Id != Id)
+                    continue;
+
+                if (!IsMatchConclusion(inspection, Conclusions))
+                    continue;
+
+                PatientsNew.Add(CreatePatientWithInspection(patient, inspection));
+            }
+        }
+
+        return PatientsNew;
+    }
 }
+
