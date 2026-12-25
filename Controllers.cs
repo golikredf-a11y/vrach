@@ -280,12 +280,21 @@ private async Task<(PatientModel? Patient, DoctorModel? Doctor, string? ErrorMes
 
     private InspectionModel CreateInspectionModel(InspectionCreateModel inspection, DoctorModel doctor, PatientModel patient)
     {
-        var patientModel = patient;
-        var doctorModel = doctor;
+        var inspectionData = new InspectionData
+        {
+            Date = inspection.Date,
+            Anamnesis = inspection.Anamnesis,
+            Complaints = inspection.Complaints,
+            Treatment = inspection.Treatment,
+            Conclusion = inspection.Conclusion,
+            NextVisitTime = inspection.NextVisitTime,
+            DeathDate = inspection.DeathDate
+        };
 
         InspectionModel inspectionModel = new InspectionModel();
 
-        inspectionModel.Add(inspection.Date, inspection.Anamnesis, inspection.Complaints, inspection.Treatment, inspection.Conclusion, inspection.NextVisitTime, inspection.DeathDate, doctorModel, patientModel);
+        inspectionModel.Add(inspectionData, doctor, patient);
+
         Console.WriteLine(inspectionModel.Doctor.Id);
         
         return inspectionModel;

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using EmailSendings;
 
 public  class InspectionModel 
 {
@@ -36,18 +37,17 @@ public  class InspectionModel
 
   
 
-    public void Add(DateTime date, string anamnesis, string complaints, string treatment, Conclusion conclusion,
-     DateTime nextVisitTime, DateTime deathDate, DoctorModel doctor, PatientModel patient) 
+    public void Add(InspectionData data , DoctorModel doctor, PatientModel patient) 
      {
             CreateTime = DateTime.UtcNow;
             Id = Guid.NewGuid();
-            Date = date.ToUniversalTime();
-            Anamnesis = anamnesis;
-            Complaints = complaints;
-            Treatment = treatment;
-            Conclusion = conclusion;
-            NextVisitTime = nextVisitTime.ToUniversalTime();
-            DeathDate = deathDate.ToUniversalTime();
+            Date = data.Date.ToUniversalTime();
+            Anamnesis = data.Anamnesis;
+            Complaints = data.Complaints;
+            Treatment = data.Treatment;
+            Conclusion = data.Conclusion;
+            NextVisitTime = data.NextVisitTime.ToUniversalTime();
+            DeathDate = data.DeathDate.ToUniversalTime();
             Patient = patient;
             Doctor = doctor;
     }
