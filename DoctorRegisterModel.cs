@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-
+using EmailSendings;
 using Microsoft.AspNetCore.Authorization; 
 
 public class DoctorRegisterModel 
@@ -15,7 +15,7 @@ public class DoctorRegisterModel
 
     [Required]
     [EmailAddress]
-    public string Email { get; set; }
+    public Email Email { get; set; }
 
     public DateTime Birthday { get; set; }
 
@@ -23,7 +23,7 @@ public class DoctorRegisterModel
     public Gender Gender { get; set; }
 
     [Phone]
-    public string Phone { get; set; }
+    public PhoneNumber Phone { get; set; }
 
     [Required]
     public Guid Speciality{ get; set; }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using EmailSendings;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Swashbuckle.AspNetCore.Annotations;
 
@@ -9,5 +10,5 @@ public class LoginCredentialsModel
         
     [Required]
     [EmailAddress]
-    public string Email { get; set; }
+    public Email Email { get; set; }
 }

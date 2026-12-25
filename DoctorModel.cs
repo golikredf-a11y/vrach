@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System;
+using EmailSendings;
 
 
-    
 public class DoctorModel 
 {
     public Guid Id  { get; set; }
@@ -17,17 +17,17 @@ public class DoctorModel
     public string PasswordH { get; set; }
 
 
-    public string Email { get; set; }
+    public Email Email { get; set; }
 
     public DateTime Birthday { get; set; }
 
     public Gender Gender { get; set; }
 
-    public string Phone { get; set; }
+    public PhoneNumber Phone { get; set; }
 
     public DateTime CreateTime {get;set;}
     
-    public void Add (string name, DateTime birthday, string email , Gender gender, string phone ) 
+    public void Add (string name, DateTime birthday, Email email , Gender gender, PhoneNumber phone ) 
     {
         Id = Guid.NewGuid();
         Name = name;

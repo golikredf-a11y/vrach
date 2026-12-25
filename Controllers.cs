@@ -659,7 +659,7 @@ public class DoctorController : ControllerBase
             Subject = new ClaimsIdentity(new Claim[]
             {
                 new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()),
-                new Claim(ClaimTypes.NameIdentifier, doctor.Email),
+                new Claim(ClaimTypes.Email, doctor.Email.Value),
             }),
             Expires = expiration,
             SigningCredentials = new SigningCredentials(
