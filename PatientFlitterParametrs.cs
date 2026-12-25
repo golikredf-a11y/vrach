@@ -1,9 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using EmailSendings;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Swashbuckle.AspNetCore.Annotations;
 
 
-public class PatientFilterParameters
+public class PatientFilterParameters : PaginationParameters
 {
 
     
@@ -14,8 +15,7 @@ public class PatientFilterParameters
     public PatientSorting Sorting { get; set; }
     public bool ScheduledVisits { get; set; } = false;
     public bool OnlyMine { get; set; } = false;
-    public int Page { get; set; } = 1;
-    public int Size { get; set; } = 5;
+    
     
 
 }

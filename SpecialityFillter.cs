@@ -1,9 +1,8 @@
-public class SpecialityFillter 
+using EmailSendings;
+
+public class SpecialityFillter : PaginationParameters
 {
     public string Name {get;set;} ="";
-
-    public int Page {get;set;} = 1;
-
-    public int Size {get;set;} = 5;
+    
 
 }

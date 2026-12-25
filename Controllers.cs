@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.IdentityModel.Tokens.Jwt;
 using BCrypt.Net;
+using EmailSendings;
 using StackExchange.Redis;
 using Microsoft.AspNetCore.Authorization; 
 
@@ -100,20 +101,20 @@ private Guid? GetDoctorIdFromToken()
     return Guid.Parse(doctorIdClaim.Value);
 }
 
-private List<PatientModelWithInsp> GetFilteredPatients(PatientPagedListModel patients, Guid doctorId, PatientFilterParameters filterParameters)
+private List<PatientModelWithInspection> GetFilteredPatients(PatientPagedListModel patients, Guid? doctorId, PatientFilterParameters filterParameters)
 {
-    var  patientsWithInspections = new List<PatientModelWithInsp>();
+    var  patientsWithInspections = new List<PatientModelWithInspection>();
     if (filterParameters.OnlyMine && filterParameters.ScheduledVisits) 
     {
         patientsWithInspections = _patientService.
                 
                 
                 
-            GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId, filterParameters.Conclusions);
+            GetPatientsWithDoctorAndNewVisit(patients.Patients, doctorId.Value, filterParameters.Conclusions);
     } 
     else if (filterParameters.OnlyMine) 
     {
-        patientsWithInspections = _patientService.GetPatientsWithDoctor(patients.Patients, doctorId, filterParameters.Conclusions);
+        patientsWithInspections = _patientService.GetPatientsWithDoctor(patients.Patients, doctorId.Value, filterParameters.Conclusions);
     } 
 
     else if (filterParameters.ScheduledVisits) 
@@ -125,7 +126,7 @@ private List<PatientModelWithInsp> GetFilteredPatients(PatientPagedListModel pat
     return patientsWithInspections;
 }
 
-private List<PatientModelWithInsp> SortPatients(List<PatientModelWithInsp> patientsWithInspections, PatientSorting sorting)
+private List<PatientModelWithInspection> SortPatients(List<PatientModelWithInspection> patientsWithInspections, PatientSorting sorting)
 {
     switch (sorting)
     {
@@ -160,20 +161,20 @@ private List<PatientModelWithInsp> SortPatients(List<PatientModelWithInsp> patie
     return patientsWithInspections;
 }
 
-private bool IsPaginationValid(List<PatientModelWithInsp> patientsWithInspections, PatientFilterParameters filterParameters)
+private bool IsPaginationValid(List<PatientModelWithInspection> patientsWithInspections, PaginationParameters pagination)
 {
-    return !(filterParameters.Size <= 0 || filterParameters.Page <= 0 || filterParameters.Page > 1.0 * (1.0 * (patientsWithInspections.Count() + filterParameters.Size - 1) / filterParameters.Size));
+    return !(pagination.Size <= 0 || pagination.Page <= 0 || pagination.Page > 1.0 * (1.0 * (patientsWithInspections.Count() + pagination.Size - 1) / pagination.Size));
 }
 
-private PatientPagedListModel CreatePatientsPagedList(List<PatientModelWithInsp> patientsWithInspections, PatientFilterParameters filterParameters)
+private PatientPagedListModel CreatePatientsPagedList(List<PatientModelWithInspection> patientsWithInspections, PaginationParameters pagination)
 {
     var result = new PatientPagedListModel();
 
     result.Pagination.AddCount(patientsWithInspections.Count());
 
     patientsWithInspections = patientsWithInspections
-        .Skip((filterParameters.Page - 1) * filterParameters.Size)
-        .Take(filterParameters.Size)
+        .Skip((pagination.Page - 1) * pagination.Size)
+        .Take(pagination.Size)
         .ToList();
 
     foreach (var patient in patientsWithInspections)
@@ -188,7 +189,7 @@ private PatientPagedListModel CreatePatientsPagedList(List<PatientModelWithInsp>
         });
     }
 
-    result.Pagination.Add(filterParameters.Size, filterParameters.Page);
+    result.Pagination.Add(pagination.Size, pagination.Page);
 
     return result;
 }
@@ -964,7 +965,7 @@ public class DoctorController : ControllerBase
                 return BadRequest(new { status = "error", message = "Invalid arguments: Page and Size are required" });
             }
 
-            req = GetPaginatedItems(req, revocationFillter.Page, revocationFillter.Size);
+            req = GetPaginatedItems(req,  revocationFillter);
 
             icd10SearchModel.Pagination.Add(revocationFillter.Size, revocationFillter.Page);
             icd10SearchModel.Add(req);
@@ -986,9 +987,9 @@ public class DoctorController : ControllerBase
 
         }
 
-        private List<T> GetPaginatedItems<T>(List<T> items, int page, int size)
+        private List<T> GetPaginatedItems<T>(List<T> items, PaginationParameters pagination)
         {
-            return items.Skip((page - 1) * size).Take(size).ToList();
+            return items.Skip((pagination.Page - 1) * pagination.Size).Take(pagination.Size).ToList();
         }
         /// <summary>
         /// Get specialities list
@@ -1038,7 +1039,7 @@ public class DoctorController : ControllerBase
             }
             specialitiesPagedListModel.Pagination.AddCount(req.Count);
 
-            req = GetPaginatedItems(req, specialityFillter.Page, specialityFillter.Size);
+            req = GetPaginatedItems(req, specialityFillter);
 
 
 

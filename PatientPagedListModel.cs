@@ -51,10 +51,10 @@ public class PatientService
     return model;
     }
 
-   public List <PatientModelWithInsp> GetPatientsWithDoctor(List<PatientModel> patients, Guid Id, List<Conclusion?> Conclusions)
+   public List <PatientModelWithInspection> GetPatientsWithDoctor(List<PatientModel> patients, Guid Id, List<Conclusion?> Conclusions)
 {
     var Inspections = _context.Inspections.ToList();
-    List<PatientModelWithInsp> PatientsNew = new List<PatientModelWithInsp>();
+    List<PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
     
     foreach (InspectionModel inspection in Inspections)
     {
@@ -64,7 +64,7 @@ public class PatientService
             {
                 if (Conclusions == null)
                 {
-                    PatientsNew.Add(new PatientModelWithInsp
+                    PatientsNew.Add(new PatientModelWithInspection
                     {
                         Id = patient.Id,
                         Name = patient.Name, 
@@ -79,7 +79,7 @@ public class PatientService
                     {
                         if (inspection.Conclusion == conc)
                         {
-                        PatientsNew.Add(new PatientModelWithInsp
+                        PatientsNew.Add(new PatientModelWithInspection
                         {
                         Id = patient.Id,
                         Name = patient.Name, 
@@ -99,10 +99,10 @@ public class PatientService
     return PatientsNew;
 }
 
-    public List <PatientModelWithInsp> GetPatientsWithNewtVisit(List <PatientModel> patients, List <Conclusion?> Conclusions)
+    public List <PatientModelWithInspection> GetPatientsWithNewtVisit(List <PatientModel> patients, List <Conclusion?> Conclusions)
     {
         var Inspections = _context.Inspections.ToList();
-        List <PatientModelWithInsp> PatientsNew = new List<PatientModelWithInsp>();
+        List <PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
         
        foreach (InspectionModel inspection in Inspections) 
        {
@@ -113,7 +113,7 @@ public class PatientService
                 {
                     if (Conclusions == null) 
                     {
-                        PatientsNew.Add(new PatientModelWithInsp
+                        PatientsNew.Add(new PatientModelWithInspection
                         {
                             Id = patient.Id,
                             Name = patient.Name, 
@@ -128,7 +128,7 @@ public class PatientService
                     {
                         if (inspection.Conclusion == conc)
                         {
-                            PatientsNew.Add(new PatientModelWithInsp
+                            PatientsNew.Add(new PatientModelWithInspection
                         {
                             Id = patient.Id,
                             Name = patient.Name, 
@@ -146,11 +146,11 @@ public class PatientService
     return PatientsNew;
     }
 
-    public  List <PatientModelWithInsp> GetPatientsWithDoctorAndNewVisit(List <PatientModel> patients, Guid Id, List <Conclusion?>  Conclusions)
+    public  List <PatientModelWithInspection> GetPatientsWithDoctorAndNewVisit(List <PatientModel> patients, Guid Id, List <Conclusion?>  Conclusions)
     {
         
         var Inspections = _context.Inspections.ToList();
-        List <PatientModelWithInsp> PatientsNew = new List<PatientModelWithInsp>();
+        List <PatientModelWithInspection> PatientsNew = new List<PatientModelWithInspection>();
 
        foreach (InspectionModel inspection in Inspections) 
        {
@@ -161,7 +161,7 @@ public class PatientService
                 {
                     if (Conclusions == null) 
                     {
-                        PatientsNew.Add(new PatientModelWithInsp
+                        PatientsNew.Add(new PatientModelWithInspection
                         {
                             Id = patient.Id,
                             Name = patient.Name, 
@@ -175,7 +175,7 @@ public class PatientService
                     {
                         if (inspection.Conclusion == conc)
                         {
-                        PatientsNew.Add(new PatientModelWithInsp
+                        PatientsNew.Add(new PatientModelWithInspection
                         {
                             Id = patient.Id,
                             Name = patient.Name, 
