@@ -314,181 +314,16 @@ public class DoctorController : ControllerBase
         _tokenRevocationService = tokenRevocationService;
     }
 
-    /// <summary>
-    /// Register new user
-    /// </summary>
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    [HttpPost("register")]
-        [AllowAnonymous]
-    public async Task<IActionResult> CreateDoctor([FromBody] DoctorRegisterModel doctorR) 
-    {
-        DoctorModel doctor = new DoctorModel();
-        if (!ModelState.IsValid) 
-        {
-            return BadRequest(new { status = "error", message = "Invalid arguments" });
-        }
-
-
-        
-        
-        doctor.Add(doctorR.Name, doctorR.Birthday, doctorR.Email, doctorR.Gender, doctorR.Phone);
-        doctor.AddP(doctorR.Password);
-      
-
-        bool isEmailUnique = _context.Doctors.Any(d => d.Email == doctor.Email);
-
-        if (isEmailUnique) 
-        {
-            return BadRequest(new { status = "error", message = "Email is already exists" });
-        }
-
-        bool isSpeciality = _context.Spacialities.Any(d => d.Id == doctorR.Speciality);
-
-        if (!isSpeciality) 
-        {
-            return BadRequest(new { status = "error", message = "Speciality isnt" });
-        }
-
-        try
-        {
-            await _context.Doctors.AddAsync(doctor);
-
-            int r = await _context.SaveChangesAsync();
-
-            
-            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
-
-            if (string.IsNullOrEmpty(jwtKey))
-            {
-                throw new InvalidOperationException("JWT_KEY не установлен в переменных окружения.");
-            }
-
-            var tokenString = GenerateJwtToken(
-                doctor,
-                DateTime.UtcNow.AddHours(1),
-                jwtKey
-            );
-
-            return Ok(new { Token = tokenString }); 
-        }
-        catch (Exception e)
-        {
-            Console.Error.WriteLine($"Error registering doctor: {e}");
-            return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
-        }
-    }
-
-
-    private string GenerateJwtToken(DoctorModel doctor, DateTime expiration, string jwtKey)
-    {
-        var key = Encoding.ASCII.GetBytes(jwtKey);
-
-        var tokenHandler = new JwtSecurityTokenHandler();
-
-        var tokenDescriptor = new SecurityTokenDescriptor
-        {
-            Subject = new ClaimsIdentity(new Claim[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()),
-                new Claim(ClaimTypes.Email, doctor.Email.Value),
-            }),
-            Expires = expiration,
-            SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(key),
-                SecurityAlgorithms.HmacSha256Signature
-            )
-        };
-        var token = tokenHandler.CreateToken(tokenDescriptor);
-        return tokenHandler.WriteToken(token);
-    }
     
-    /// <summary>
-    /// Log in to the sysytem
-    /// </summary> 
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    [HttpPost("login")]
-    [AllowAnonymous]
-
-    public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
-    {
-        if (!ModelState.IsValid) 
-        {
-            return BadRequest(new { status = "error", message = "Invalid arguments" });
-        }
-
-
-        var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Email == doctorLogin.Email);
-        
-
-        if (doctor == null || !BCrypt.Net.BCrypt.Verify(doctorLogin.Password, doctor.PasswordH))
-        {
-            return Unauthorized(new { status = "error", message = "Invalid email or password" });
-        }
-
-        var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
-
-        if (string.IsNullOrEmpty(jwtKey))
-        {
-            return StatusCode(500, new { status = "error", message = "JWT key not found" });
-        }
-
-        var TokenString = GenerateJwtToken(
-            doctor,
-            DateTime.UtcNow.AddMinutes(TokenExpirationMinutes),
-            jwtKey
-        );
-        try 
-        {
-            return Ok(new
-            {
-                status = "success",
-                message = "Doctor logged in successfully",
-                Token = TokenString,
-            });
-        }
-        catch(Exception e){
-            Console.Error.WriteLine($"Error loggin doctor: {e}");
-
-            return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
-        }
-    }
-    /// <summary>
-    /// Log out sysytem user
-    /// </summary>
-    /// 
-    [ProducesResponseType(StatusCodes.Status200OK)]
-[ProducesResponseType(StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)]
-[ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    [HttpPost("logout")]
-    [Authorize]
-    public IActionResult LogoutDoctor()
-    {
-    if (!User.Identity.IsAuthenticated)
-    {
-        return Unauthorized(new { status = "error", message = "Unauthorized access" });
-    }
-    var token = HttpContext.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
     
-    if (string.IsNullOrEmpty(token))
-    {
-        return BadRequest(new { message = "Token is required" });
-    }
 
-    if (!_tokenRevocationService.RevokeToken(token))
-    {
-        return BadRequest(new { message = "Token has already been revoked" });
-    }
 
-    return Ok(new { message = "Logout successful" });
+    
+    
+    
 
-    }
+    
+    
 
         /// <summary>
         /// Get User profile
@@ -1464,6 +1299,203 @@ public class ConsultationController : ControllerBase
 }
 
 
+    [Route("api/Doctor")]
+    [ApiController]
+    [Produces("application/json")]
+    public class AuthController : ControllerBase
+    {
+        private readonly ApplicationContext _context;
+        private const int TokenExpirationMinutes = 30;
+        private readonly ITokenRevocationService _tokenRevocationService;
+
+        public AuthController(ApplicationContext context, ITokenRevocationService tokenRevocationService)
+        {
+            _context = context;
+            _tokenRevocationService = tokenRevocationService;
+        }
+
+        
+        /// <summary>
+        /// Register new user
+        /// </summary>
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [HttpPost("register")]
+        [AllowAnonymous]
+        public async Task<IActionResult> CreateDoctor([FromBody] DoctorRegisterModel doctorR) 
+        {
+            DoctorModel doctor = new DoctorModel();
+            if (!ModelState.IsValid) 
+            {
+                return BadRequest(new { status = "error", message = "Invalid arguments" });
+            }
+
+
+        
+        
+            doctor.Add(doctorR.Name, doctorR.Birthday, doctorR.Email, doctorR.Gender, doctorR.Phone);
+            doctor.AddP(doctorR.Password);
+      
+
+            bool isEmailUnique = _context.Doctors.Any(d => d.Email == doctor.Email);
+
+            if (isEmailUnique) 
+            {
+                return BadRequest(new { status = "error", message = "Email is already exists" });
+            }
+
+            bool isSpeciality = _context.Spacialities.Any(d => d.Id == doctorR.Speciality);
+
+            if (!isSpeciality) 
+            {
+                return BadRequest(new { status = "error", message = "Speciality isnt" });
+            }
+
+            try
+            {
+                await _context.Doctors.AddAsync(doctor);
+
+                int r = await _context.SaveChangesAsync();
+
+            
+                var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
+
+                if (string.IsNullOrEmpty(jwtKey))
+                {
+                    throw new InvalidOperationException("JWT_KEY не установлен в переменных окружения.");
+                }
+
+                var tokenString = GenerateJwtToken(
+                    doctor,
+                    DateTime.UtcNow.AddHours(1),
+                    jwtKey
+                );
+
+                return Ok(new { Token = tokenString }); 
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"Error registering doctor: {e}");
+                return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
+            }
+        }
+        
+        private string GenerateJwtToken(DoctorModel doctor, DateTime expiration, string jwtKey)
+        {
+            var key = Encoding.ASCII.GetBytes(jwtKey);
+
+            var tokenHandler = new JwtSecurityTokenHandler();
+
+            var tokenDescriptor = new SecurityTokenDescriptor
+            {
+                Subject = new ClaimsIdentity(new Claim[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, doctor.Id.ToString()),
+                    new Claim(ClaimTypes.Email, doctor.Email.Value),
+                }),
+                Expires = expiration,
+                SigningCredentials = new SigningCredentials(
+                    new SymmetricSecurityKey(key),
+                    SecurityAlgorithms.HmacSha256Signature
+                )
+            };
+            var token = tokenHandler.CreateToken(tokenDescriptor);
+            return tokenHandler.WriteToken(token);
+        }
+        
+        
+        /// <summary>
+        /// Log in to the sysytem
+        /// </summary> 
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [HttpPost("login")]
+        [AllowAnonymous]
+        
+        public async Task<IActionResult> LoginDoctor([FromBody] LoginCredentialsModel doctorLogin)
+        {
+            if (!ModelState.IsValid) 
+            {
+                return BadRequest(new { status = "error", message = "Invalid arguments" });
+            }
+
+
+            var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.Email == doctorLogin.Email);
+        
+
+            if (doctor == null || !BCrypt.Net.BCrypt.Verify(doctorLogin.Password, doctor.PasswordH))
+            {
+                return Unauthorized(new { status = "error", message = "Invalid email or password" });
+            }
+
+            var jwtKey = Environment.GetEnvironmentVariable("JWT_KEY");
+
+            if (string.IsNullOrEmpty(jwtKey))
+            {
+                return StatusCode(500, new { status = "error", message = "JWT key not found" });
+            }
+
+            var TokenString = GenerateJwtToken(
+                doctor,
+                DateTime.UtcNow.AddMinutes(TokenExpirationMinutes),
+                jwtKey
+            );
+            try 
+            {
+                return Ok(new
+                {
+                    status = "success",
+                    message = "Doctor logged in successfully",
+                    Token = TokenString,
+                });
+            }
+            catch(Exception e){
+                Console.Error.WriteLine($"Error loggin doctor: {e}");
+
+                return StatusCode(500, new ResponseModel { Status = "error", Message = e.Message }); 
+            }
+        }
+        
+        /// <summary>
+        /// Log out sysytem user
+        /// </summary>
+        /// 
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [HttpPost("logout")]
+        [Authorize]
+        public IActionResult LogoutDoctor()
+        {
+            if (!User.Identity.IsAuthenticated)
+            {
+                return Unauthorized(new { status = "error", message = "Unauthorized access" });
+            }
+            var token = HttpContext.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    
+            if (string.IsNullOrEmpty(token))
+            {
+                return BadRequest(new { message = "Token is required" });
+            }
+
+            if (!_tokenRevocationService.RevokeToken(token))
+            {
+                return BadRequest(new { message = "Token has already been revoked" });
+            }
+
+            return Ok(new { message = "Logout successful" });
+
+        }
+    }
 }
+
+
+
+
 
 
